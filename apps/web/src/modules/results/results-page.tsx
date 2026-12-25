@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ChartNoAxesCombined, Download, FileText, ShieldAlert } from "lucide-react";
+import { ChartNoAxesCombined, Download, FileText } from "lucide-react";
 import { DIMENSION_LABELS, DIMENSIONS } from "@membership/shared/dimensions";
 import type { ClosedRound, Results } from "@membership/shared/api/member";
-import { MIN_RESPONDENTS } from "@membership/shared/scoring";
 import { Button } from "@meldgrove/ui/button";
 import { Checkbox } from "@meldgrove/ui/checkbox";
 import { EmptyState } from "@meldgrove/ui/states";
@@ -14,22 +13,12 @@ import { ScoreRadar, SeriesMark, type SeriesKey } from "@membership/client/chart
 import { useFormatter } from "@membership/client/format";
 import { useLocale, useT } from "@membership/client/i18n";
 import { AppPage } from "@/app/page";
-import { Notice, QueryView, Section, TextLink } from "@/components/parts";
+import { QueryView, Section, TextLink } from "@/components/parts";
 import { ScoreTable, useScoreSeries } from "@/components/scores";
 import { common } from "@/lib/common";
 import { resultsQuery } from "./api";
 import { FocusSection } from "./focus";
 import { messages } from "./messages";
-
-/** Averages of one or two people nearly name them. */
-export function FewRespondentsNotice() {
-  const t = useT(messages);
-  return (
-    <Notice icon={<ShieldAlert aria-hidden />} title={t("fewTitle")}>
-      {t("fewText")}
-    </Notice>
-  );
-}
 
 function PictureSection({ results }: { results: Results }) {
   const t = useT(messages);
@@ -184,7 +173,6 @@ function ResultsView({ results }: { results: Results }) {
         </>
       }
     >
-      {latest.respondents < MIN_RESPONDENTS ? <FewRespondentsNotice /> : null}
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <div className="grid gap-6">
           <PictureSection results={results} />

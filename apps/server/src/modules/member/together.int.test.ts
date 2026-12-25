@@ -245,6 +245,16 @@ describe("the team", () => {
     const demote = await member("PATCH", path, { cookie, body: { role: "member" } });
     expect(demote.body.error.code).toBe("last_lead");
   });
+
+  it("lets a lead leave when there is another one", async () => {
+    const { organization, lead } = await team();
+    await createUser({ organizationId: organization.id, role: "lead" });
+    const left = await member("DELETE", `/api/v1/team/${lead.id}`, { cookie: lead.cookie });
+    expect(left.status).toBeLessThan(300);
+    expect(await getDb().$count(users, eq(users.id, lead.id))).toBe(0);
+    const [entry] = await getDb().select().from(auditLog).where(eq(auditLog.action, "member.removed"));
+    expect(entry).toMatchObject({ actorId: null, actorName: lead.name });
+  });
 });
 
 describe("messages to Meldgrove", () => {
@@ -285,15 +295,19 @@ describe("messages to Meldgrove", () => {
     );
   });
 
+  it("still work while the membership is paused", async () => {
+    const { organization, lead } = await team();
+    await pause(organization.id);
+    const { status, body } = await write(lead.cookie);
+    expect(status).toBe(201);
+    expect((await write(lead.cookie, `/${body.id}/messages`, { body: "More" })).status).toBe(201);
+  });
+
   it("belong to one person, not to the organization", async () => {
-    const { organization, lead, colleague } = await team();
+    const { lead, colleague } = await team();
     const { id } = (await write(colleague.cookie)).body;
     expect((await member("GET", "/api/v1/support", { cookie: lead.cookie })).body.threads).toEqual([]);
     expect((await member("GET", `/api/v1/support/${id}`, { cookie: lead.cookie })).status).toBe(404);
     expect((await write(lead.cookie, `/${id}/messages`, { body: "x" })).status).toBe(404);
-    await pause(organization.id);
-    expect((await write(colleague.cookie)).status).toBe(403);
-    expect((await write(colleague.cookie, `/${id}/messages`, { body: "x" })).status).toBe(403);
-    expect((await member("GET", `/api/v1/support/${id}`, { cookie: colleague.cookie })).status).toBe(200);
   });
 });

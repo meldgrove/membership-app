@@ -16,10 +16,8 @@ import { ChartSection } from "@/components/chart-section";
 import { Loaded } from "@/components/load-error";
 import { Section } from "@/components/section";
 import { BarRow, ShareBar } from "@/components/share-bar";
+import { PERIODS, type Period } from "./filters";
 import { messages } from "./messages";
-
-export const PERIODS = [3, 6, 12] as const;
-export type Period = (typeof PERIODS)[number];
 
 const ENGAGEMENT_SHOWN = 10;
 

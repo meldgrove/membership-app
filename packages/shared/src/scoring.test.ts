@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { DIMENSIONS } from "./dimensions";
-import { computeResults, peerAverage, scoresOf, weakestDimensions, type DimensionScores } from "./scoring";
+import {
+  computeResults,
+  ownScores,
+  peerAverage,
+  scoresOf,
+  weakestDimensions,
+  type DimensionScores,
+} from "./scoring";
 
 const answer = (statementId: string, value: number | null) => ({
   statementId,
@@ -30,8 +37,12 @@ describe("computeResults", () => {
     expect(results.dimensions.people).toEqual({ score: null, answers: 0, unsure: 0 });
   });
 
-  it("hides results per statement below three respondents", () => {
-    expect(computeResults([answer("a", 1), answer("a", 5)], 2).statements).toBeNull();
+  it("gives nothing away below three respondents, but people see their own scores", () => {
+    const answers = [answer("a", 1), answer("a", 5)];
+    const { dimensions, statements } = computeResults(answers, 2);
+    expect(statements).toBeNull();
+    expect(dimensions.direction).toEqual({ score: null, answers: 0, unsure: 0 });
+    expect(ownScores(answers).direction).toBe(3);
   });
 });
 

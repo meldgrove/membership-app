@@ -13,7 +13,6 @@ import { Textarea } from "@meldgrove/ui/textarea";
 import { useErrorMessage } from "@membership/client/errors";
 import { useFormatter } from "@membership/client/format";
 import { useT } from "@membership/client/i18n";
-import { useMay } from "@/app/me";
 import { AppPage } from "@/app/page";
 import { FormDialog } from "@/components/form-dialog";
 import { QueryView } from "@/components/parts";
@@ -110,15 +109,14 @@ function ThreadRow({ thread }: { thread: SupportThread }) {
 
 export function SupportPage() {
   const t = useT(messages);
-  const may = useMay();
   const query = useQuery(supportQuery);
   const [writing, setWriting] = useState(false);
-  const button = may.change ? (
+  const button = (
     <Button onClick={() => setWriting(true)}>
       <MessageSquarePlus />
       {t("new")}
     </Button>
-  ) : null;
+  );
   const empty = query.data?.threads.length === 0;
   return (
     <AppPage narrow title={t("title")} description={t("description")} actions={empty ? null : button}>
@@ -128,7 +126,7 @@ export function SupportPage() {
             <EmptyState
               icon={<LifeBuoy />}
               title={t("emptyTitle")}
-              description={may.change ? t("emptyText") : undefined}
+              description={t("emptyText")}
               action={button}
             />
           ) : (

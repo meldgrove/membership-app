@@ -1,7 +1,9 @@
-import { createRoute } from "@tanstack/react-router";
+import { createRoute, lazyRouteComponent } from "@tanstack/react-router";
 import { z } from "zod";
 import { appRoute } from "@/routes/app";
-import { AnalyticsPage, PERIODS } from "./analytics-page";
+import { PERIODS } from "./filters";
+
+const AnalyticsPage = lazyRouteComponent(() => import("./analytics-page"), "AnalyticsPage");
 
 const DEFAULT_PERIOD = 6;
 

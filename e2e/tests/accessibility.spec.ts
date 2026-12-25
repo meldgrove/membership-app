@@ -24,8 +24,7 @@ async function check(page: Page, heading: string | RegExp) {
           .map((animation) => animation.finished),
       ),
     );
-    // The two packages bring different versions of playwright-core, whose types do not match.
-    const { violations } = await new AxeBuilder({ page: page as never })
+    const { violations } = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
       .analyze();
     const found = violations.flatMap(({ id, nodes }) => nodes.map((node) => `${id}: ${node.html}`));

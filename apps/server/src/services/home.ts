@@ -1,5 +1,6 @@
 import type { Home, OrganizationState, Task, TaskType } from "@membership/shared/api/member";
 import type { AdminRole, MemberRole } from "@membership/shared/roles";
+import { MIN_RESPONDENTS } from "@membership/shared/scoring";
 import { addDays, today } from "../core/dates";
 
 /** Check-ins show up as tasks this many days ahead. */
@@ -30,9 +31,11 @@ export function tasksFor(facts: Facts, day = today()): Task[] {
       overdue: Boolean(details.dueOn && details.dueOn < day),
     });
 
-  if (person.passkeys === 0 && (lead || person.adminRole)) add("add_passkey", "/settings");
-  if (lead && facts.people === 1) add("invite_colleagues", "/team");
-  if (lead && !openRound && results.rounds.length === 0) add("start_round", "/check");
+  // Admins cannot open the admin app without a passkey; for a lead it is only the safer sign-in.
+  if (person.passkeys === 0 && person.adminRole) add("add_passkey", "/settings");
+  const enough = facts.people >= MIN_RESPONDENTS;
+  if (lead && !enough) add("invite_colleagues", "/team");
+  if (lead && enough && !openRound && results.rounds.length === 0) add("start_round", "/check");
   if (openRound && openRound.mine !== "submitted")
     add("answer", "/check", { dueOn: openRound.dueOn, progress: facts.progress });
   if (lead && openRound?.mine === "submitted" && openRound.respondents < openRound.invited)
@@ -51,5 +54,6 @@ export function tasksFor(facts: Facts, day = today()): Task[] {
         dueOn: run.nextCheckInOn,
         subject: run.experiment.title,
       });
+  if (person.passkeys === 0 && lead && !person.adminRole) add("add_passkey", "/settings");
   return tasks;
 }

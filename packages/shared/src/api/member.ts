@@ -70,11 +70,14 @@ export type RoundSummary = {
 // GET /rounds: newest first
 export type RoundList = {
   rounds: RoundSummary[];
-  /** When the next round opens by itself; null while one is open or before the first. */
+  /** When the next round opens by itself; null while one is open, before the first and with too few people. */
   nextRoundOn: string | null;
+  /** Everyone in the organization, invited people included. A round needs MIN_RESPONDENTS. */
+  people: number;
 };
-// POST /rounds (lead): opens a round, answers RoundSummary; 409 "round_open" while one is open
-// POST /rounds/:id/close (lead): closes it early; 409 "no_answers" when nobody submitted
+// POST /rounds (lead): opens a round, answers RoundSummary; 409 "round_open" while one is open,
+// "too_few_people" below MIN_RESPONDENTS people
+// POST /rounds/:id/close (lead): closes it early; 409 "too_few_answers" below MIN_RESPONDENTS
 
 export type Statement = { id: string; dimension: Dimension; text: LocalizedText };
 // GET /rounds/:id/questionnaire (my own answers only)
@@ -91,7 +94,7 @@ export const saveAnswerSchema = z.object({
   value: z.number().int().min(1).max(5).nullable(),
 });
 export type SavedAnswer = { answered: number; savedAt: string };
-// POST /rounds/:id/submit: 422 when statements are missing. Closes the round once everyone submitted.
+// POST /rounds/:id/submit: 422 when statements are missing. Closes the round once everyone submitted, at least MIN_RESPONDENTS.
 export type SubmitResult = { round: RoundSummary };
 
 // ---- Results

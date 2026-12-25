@@ -1,8 +1,9 @@
-import { createRoute } from "@tanstack/react-router";
+import { createRoute, lazyRouteComponent } from "@tanstack/react-router";
 import { appRoute } from "@/routes/app";
 import { organizationSearch } from "./filters";
-import { OrganizationPage } from "./organization-page";
-import { OrganizationsPage } from "./organizations-page";
+
+const OrganizationPage = lazyRouteComponent(() => import("./organization-page"), "OrganizationPage");
+const OrganizationsPage = lazyRouteComponent(() => import("./organizations-page"), "OrganizationsPage");
 
 const organizationsRoute = createRoute({
   getParentRoute: () => appRoute,

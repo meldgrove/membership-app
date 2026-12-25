@@ -19,7 +19,7 @@ test("an invited lead signs in with a code, gives a name and sees the start page
 
   const code = await newestCode(lead.email);
   await page.getByLabel("Sechsstelliger Code").fill(code === "000000" ? "111111" : "000000");
-  await expect(page.getByText("Dieser Code stimmt nicht.")).toBeVisible();
+  await expect(page.getByText("Dieser Code stimmt nicht oder ist abgelaufen.")).toBeVisible();
   await page.getByLabel("Sechsstelliger Code").fill(code);
 
   await expect(page.getByText(`Du gehörst jetzt zum Team von ${organization.name}.`)).toBeVisible();
@@ -30,5 +30,5 @@ test("an invited lead signs in with a code, gives a name and sees the start page
 
   await page.getByRole("link", { name: "Übersicht" }).click();
   await expect(page.getByRole("heading", { name: "Hallo Kim", level: 1 })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Startet euren ersten KI-Check" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Team einladen" })).toBeVisible();
 });

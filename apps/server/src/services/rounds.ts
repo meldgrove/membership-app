@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { DIMENSIONS } from "@membership/shared/dimensions";
-import { computeResults, type RoundResults } from "@membership/shared/scoring";
+import { computeResults, MIN_RESPONDENTS, type RoundResults } from "@membership/shared/scoring";
 import type { OrganizationState, RoundList, RoundSummary, Statement } from "@membership/shared/api/member";
 import { audit, type LogActor } from "../core/audit";
 import { addDays, addMonths, dayOf, today } from "../core/dates";
@@ -95,12 +95,13 @@ export async function roundList(
   organization: { id: string; state: OrganizationState },
 ): Promise<RoundList> {
   const list = await roundSummaries(db, { id: personId, organizationId: organization.id });
+  const people = await db.$count(users, eq(users.organizationId, organization.id));
   const newest = list[0];
-  if (newest?.status !== "closed" || organization.state !== "active")
-    return { rounds: list, nextRoundOn: null };
+  if (newest?.status !== "closed" || organization.state !== "active" || people < MIN_RESPONDENTS)
+    return { rounds: list, nextRoundOn: null, people };
   const { roundEveryMonths } = await getSettings(db);
   const day = nextRoundDay(new Date(newest.openedAt), roundEveryMonths);
-  return { rounds: list, nextRoundOn: day < today() ? today() : day };
+  return { rounds: list, nextRoundOn: day < today() ? today() : day, people };
 }
 
 /** A round's statements with the person's own answers. */
@@ -167,6 +168,10 @@ function emailRecipients(tx: Tx, organizationId: string) {
     .for("key share");
 }
 
+/** Whether enough people belong to the organization, invited people included, for a round to close one day. */
+export const enoughPeople = async (db: DbOrTx, organizationId: string) =>
+  (await db.$count(users, eq(users.organizationId, organizationId))) >= MIN_RESPONDENTS;
+
 /** Opens a round. Without `actor`, the app did it. */
 export async function openRound(tx: Tx, organizationId: string, actor?: LogActor): Promise<Round> {
   const organization = await lockOrganization(tx, organizationId);
@@ -177,6 +182,8 @@ export async function openRound(tx: Tx, organizationId: string, actor?: LogActor
     .orderBy(desc(rounds.number))
     .limit(1);
   if (newest && !newest.closedAt) throw conflict("A round is already open", "round_open");
+  if (!(await enoughPeople(tx, organizationId)))
+    throw conflict(`A round needs at least ${MIN_RESPONDENTS} people`, "too_few_people");
   const copy = await activeStatements(tx);
   if (copy.length === 0) throw conflict("There are no statements to answer yet", "no_statements");
   const { roundDays } = await getSettings(tx);
@@ -279,7 +286,7 @@ export async function submitAnswers(tx: Tx, person: Participant, roundId: string
 
 // ---- Closing
 
-/** Closes a locked round once nobody is left to ask, invited people included. */
+/** Closes a locked round once nobody is left to ask, invited people included, and enough answered. */
 export async function closeIfComplete(tx: Tx, round: Round) {
   const [outstanding] = await tx
     .select({ id: users.id })
@@ -292,11 +299,14 @@ export async function closeIfComplete(tx: Tx, round: Round) {
       ),
     )
     .limit(1);
-  if (!outstanding && (await submittedCount(tx, round.id)) > 0) await closeRound(tx, round);
+  if (!outstanding && (await enoughAnswers(tx, round.id))) await closeRound(tx, round);
 }
 
 export const submittedCount = (db: DbOrTx, roundId: string) =>
   db.$count(submissions, and(eq(submissions.roundId, roundId), isNotNull(submissions.submittedAt)));
+
+const enoughAnswers = async (db: DbOrTx, roundId: string) =>
+  (await submittedCount(db, roundId)) >= MIN_RESPONDENTS;
 
 /** Computes and keeps the results of a locked round. Drafts never count and are deleted. */
 async function closeRound(tx: Tx, round: Round, actor?: LogActor) {
@@ -338,17 +348,17 @@ async function submittedResults(tx: Tx, round: Round): Promise<RoundResults> {
 export async function closeEarly(tx: Tx, lead: Participant, roundId: string): Promise<RoundSummary> {
   const round = await lockRound(tx, roundId, lead.organization.id);
   if (round.closedAt) throw conflict("This round is closed", "round_closed");
-  if ((await submittedCount(tx, round.id)) === 0)
-    throw conflict("Nobody has submitted answers yet", "no_answers");
+  if (!(await enoughAnswers(tx, round.id)))
+    throw conflict(`Results need answers from at least ${MIN_RESPONDENTS} people`, "too_few_answers");
   await closeRound(tx, round, lead);
   return summaryOf(tx, round, lead.id);
 }
 
-/** Closes a round whose last day is over, or gives more time when nobody submitted. */
+/** Closes a round whose last day is over, or gives more time when too few people submitted. */
 export async function closeOverdue(tx: Tx, organizationId: string) {
   const round = await lockOpenRound(tx, organizationId);
   if (!round || round.dueOn >= today()) return;
-  if ((await submittedCount(tx, round.id)) > 0) return closeRound(tx, round);
+  if (await enoughAnswers(tx, round.id)) return closeRound(tx, round);
   const { roundDays } = await getSettings(tx);
   await tx
     .update(rounds)

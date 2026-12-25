@@ -1,8 +1,8 @@
 import { and, asc, desc, eq, isNotNull, ne } from "drizzle-orm";
 import { DIMENSIONS, type Dimension } from "@membership/shared/dimensions";
 import {
-  computeResults,
   DISAGREEMENT_SPREAD,
+  ownScores,
   peerAverage,
   scoresOf,
   type DimensionScores,
@@ -57,15 +57,12 @@ async function ownResult(db: DbOrTx, round: Round, personId: string) {
   const own = await ownAnswers(db, round.id, personId);
   if (!own.submittedAt) return null;
   const values = new Map(own.answers.map((answer) => [answer.statementId, answer.value]));
-  const scores = scoresOf(
-    computeResults(
-      round.statements.map(({ id, dimension }) => ({
-        statementId: id,
-        dimension,
-        value: values.get(id) ?? null,
-      })),
-      1,
-    ),
+  const scores = ownScores(
+    round.statements.map(({ id, dimension }) => ({
+      statementId: id,
+      dimension,
+      value: values.get(id) ?? null,
+    })),
   );
   return { values, scores };
 }

@@ -33,8 +33,8 @@ const messages = defineMessages({
     codeSent: "Wenn es ein Konto mit dieser Adresse gibt, ist der Code unterwegs: {email}",
     code: "Sechsstelliger Code",
     codeIncomplete: "Der Code hat sechs Ziffern.",
-    codeWrong: "Dieser Code stimmt nicht. Prüfe die Ziffern, oder lass dir einen neuen schicken.",
-    codeExpired: "Dieser Code ist abgelaufen. Lass dir einen neuen schicken.",
+    codeWrong:
+      "Dieser Code stimmt nicht oder ist abgelaufen. Prüfe die Ziffern, oder lass dir einen neuen schicken.",
     codeAttempts: "Zu viele Versuche mit diesem Code. Lass dir einen neuen schicken.",
     submitCode: "Anmelden",
     resend: "Neuen Code senden",
@@ -61,8 +61,7 @@ const messages = defineMessages({
     codeSent: "If there is an account with this address, the code is on its way: {email}",
     code: "Six-digit code",
     codeIncomplete: "The code has six digits.",
-    codeWrong: "This code is not right. Check the digits, or ask for a new one.",
-    codeExpired: "This code has expired. Ask for a new one.",
+    codeWrong: "This code is wrong or has expired. Check the digits, or ask for a new one.",
     codeAttempts: "Too many attempts with this code. Ask for a new one.",
     submitCode: "Sign in",
     resend: "Send a new code",
@@ -107,7 +106,7 @@ export function OutsidePage(props: { title: string; description?: string; childr
   useDocumentTitle(props.title);
   return (
     <SignInLayout
-      app={{ name: appName, icon: <AppTile data-app-tile="" /> }}
+      app={{ name: appName, icon: AppTile() }}
       tagline={t("tagline")}
       title={props.title}
       description={props.description}
@@ -268,12 +267,10 @@ function CodeStep(props: { email: string; onDone: () => void; onBack: () => void
     setPending(null);
     setCode("");
     if (result.error.status === 0 || result.error.status === 429) return setError(generalError(result.error));
-    if (result.error.code === "OTP_EXPIRED") return setError("codeExpired");
-    // The server ends a code after three tries. Counted here too, so that the
-    // answer is the same whether or not there is an account.
+    // The server ends a code after three tries, but answers the same as before,
+    // so that nobody learns whether there is an account. Hence counted here.
     wrongCodes.current += 1;
-    const used = result.error.code === "TOO_MANY_ATTEMPTS" || wrongCodes.current >= ATTEMPTS_PER_CODE;
-    setError(used ? "codeAttempts" : "codeWrong");
+    setError(wrongCodes.current >= ATTEMPTS_PER_CODE ? "codeAttempts" : "codeWrong");
   };
 
   const resend = async () => {

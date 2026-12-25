@@ -7,7 +7,7 @@ import { organizations, rounds, users } from "../db/schema";
 import { sendEmail } from "../email/enqueue";
 import { logger } from "../logger";
 import { roundReminderEmail } from "./round-emails";
-import { closeOverdue, lockOpenRound, nextRoundDay, openRound } from "./rounds";
+import { closeOverdue, enoughPeople, lockOpenRound, nextRoundDay, openRound } from "./rounds";
 
 const REMIND_DAYS = 3;
 
@@ -30,7 +30,7 @@ async function forEach(
   }
 }
 
-/** Closes rounds whose last day is over, with results, or extends one nobody answered. */
+/** Closes rounds whose last day is over, with results, or extends one too few people answered. */
 export async function closeDueRounds() {
   const due = await getDb()
     .select({ id: rounds.organizationId })
@@ -43,7 +43,7 @@ export async function closeDueRounds() {
   );
 }
 
-/** Opens the next round of every active organization whose interval has passed. */
+/** Opens the next round of every active organization with enough people whose interval has passed. */
 export async function openDueRounds() {
   const db = getDb();
   const { roundEveryMonths } = await getSettings(db);
@@ -71,7 +71,8 @@ export async function openDueRounds() {
         .where(eq(rounds.organizationId, organizationId))
         .orderBy(desc(rounds.number))
         .limit(1);
-      if (organization && latest && isDue(latest)) await openRound(tx, organizationId);
+      if (organization && latest && isDue(latest) && (await enoughPeople(tx, organizationId)))
+        await openRound(tx, organizationId);
     },
   );
 }

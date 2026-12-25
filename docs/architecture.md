@@ -60,13 +60,13 @@ in with one, so access to the mailbox is not enough to take over the account.
 
 ## Who sees what
 
-| Who         | Sees                                                                                                                                                                               |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A person    | Their own answers, always.                                                                                                                                                         |
-| Members     | Results of their organization's closed rounds. Results per statement only with 3 or more respondents. The average of other organizations only when at least 5 others have a score. |
-| Leads       | The same, plus who has submitted. They invite people, open and close rounds and choose the focus.                                                                                  |
-| Admins      | Organizations, members, who took part, experiments and messages to the team. Scores only of closed rounds with 3 or more respondents. Never answers.                               |
-| Superadmins | The same, plus admins, settings and the log. Only they delete organizations.                                                                                                       |
+| Who         | Sees                                                                                                                        |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------- |
+| A person    | Their own answers, always.                                                                                                  |
+| Members     | Results of their organization's closed rounds. The average of other organizations only when at least 5 others have a score. |
+| Leads       | The same, plus who has submitted. They invite people, open and close rounds and choose the focus.                           |
+| Admins      | Organizations, members, who took part, experiments and messages to the team. Scores only of closed rounds. Never answers.   |
+| Superadmins | The same, plus admins, settings and the log. Only they delete organizations.                                                |
 
 Where these rules are enforced:
 
@@ -81,22 +81,23 @@ Where these rules are enforced:
   member route is limited to the person's own organization.
 - The log and the server's log lines hold no answers and no message texts.
 
-With one or two respondents, an average per area still says something about
-them. Members see it all the same, together with a warning; people are told so
-before they answer, and a lead before closing such a round.
+An average of one or two people nearly names them. So a round opens only in an
+organization with at least 3 people, invited ones included, and it closes only
+with at least 3 respondents. An organization of one or two people can use the
+experiments and write to the team, but gets no results.
 
 ## The life of a round
 
-1. **Open.** A lead starts the first round. Each later one opens by itself, by
+1. **Open.** A lead starts the first round, once there are at least three people. Each later one opens by itself, by
    default three months after the one before opened. The round keeps a copy of
    the active statements, so later edits do not change it. Only one round per
    organization is open at a time.
 2. **Answer.** Each answer is saved at once (1 to 5, or "don't know"), so people
    can stop and continue. Sending is final and needs an answer to every
    statement.
-3. **Close.** The round closes when everyone has sent their answers, after its
-   last day (by default 21 days), or earlier when a lead closes it. If nobody
-   answered by the last day, it gets the same time again.
+3. **Close.** With at least three answers, the round closes when everyone has
+   sent theirs, after its last day (by default 21 days), or earlier when a lead
+   closes it. With fewer on the last day, it gets the same time again.
 4. **Results.** Closing computes the results and stores them with the round.
    Unsent drafts are deleted. A missing score is shown as missing, never as
    zero.
@@ -113,14 +114,14 @@ five seconds in any case. A failed email is tried four more times over about two
 and a half hours. After sending, the text is deleted. Every ten minutes it runs
 these jobs (`worker/jobs.ts`), each safe to run at any time and more than once:
 
-| Job                | What it does                                                           |
-| ------------------ | ---------------------------------------------------------------------- |
-| `close-rounds`     | Closes rounds whose last day is over, or extends one nobody answered.  |
-| `open-rounds`      | Opens the next round of active organizations.                          |
-| `remind-rounds`    | Reminds people who have not answered, once, three days before the end. |
-| `remind-check-ins` | Reminds an experiment's owner on the day of a check-in.                |
-| `refresh-inbox`    | Finds what needs an admin, and settles items whose reason has gone.    |
-| `prune-emails`     | Forgets sent emails after 90 days.                                     |
+| Job                | What it does                                                               |
+| ------------------ | -------------------------------------------------------------------------- |
+| `close-rounds`     | Closes rounds whose last day is over, or extends one with too few answers. |
+| `open-rounds`      | Opens the next round of active organizations.                              |
+| `remind-rounds`    | Reminds people who have not answered, once, three days before the end.     |
+| `remind-check-ins` | Reminds an experiment's owner on the day of a check-in.                    |
+| `refresh-inbox`    | Finds what needs an admin, and settles items whose reason has gone.        |
+| `prune-emails`     | Forgets sent emails after 90 days.                                         |
 
 ## Decisions
 

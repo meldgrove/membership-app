@@ -159,10 +159,11 @@ export async function detachAdmins(tx: Tx, organizationId: string, ids: string[]
 export async function removeMember(tx: Tx, userId: string, by: By, organizationId?: string) {
   const { user, organization } = await findMember(tx, userId, organizationId);
   await requireOtherLead(tx, user);
+  // First the log: a lead may remove their own account, and the entry refers to it.
+  await audit(tx, { ...by, action: "member.removed", organization, subject: user.name || user.email });
   if (user.adminRole) {
     await detachAdmins(tx, organization.id, [user.id]);
   } else {
     await tx.delete(users).where(eq(users.id, user.id));
   }
-  await audit(tx, { ...by, action: "member.removed", organization, subject: user.name || user.email });
 }

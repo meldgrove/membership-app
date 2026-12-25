@@ -7,7 +7,7 @@ import {
 } from "@membership/shared/api/member";
 import { getDb } from "../../db/client";
 import type { MemberEnv } from "../../http/env";
-import { idParam, jsonBody, requireActiveMember, requireMember } from "../../http/middleware";
+import { idParam, jsonBody, requireMember } from "../../http/middleware";
 import { refreshInbox } from "../../services/inbox";
 import { ownThreads, readThread, startThread, writeToThread } from "../../services/support";
 
@@ -19,7 +19,7 @@ router.get("/support", async (c) => {
 });
 
 router.post("/support", async (c) => {
-  const person = requireActiveMember(c);
+  const person = requireMember(c);
   const input = await jsonBody(c, newThreadSchema);
   const thread = await getDb().transaction((tx) => startThread(tx, person, input));
   await refreshInbox();
@@ -34,7 +34,7 @@ router.get("/support/:id", async (c) => {
 });
 
 router.post("/support/:id/messages", async (c) => {
-  const person = requireActiveMember(c);
+  const person = requireMember(c);
   const threadId = idParam(c);
   const { body } = await jsonBody(c, newMessageSchema);
   const thread = await getDb().transaction((tx) => writeToThread(tx, person, threadId, body));

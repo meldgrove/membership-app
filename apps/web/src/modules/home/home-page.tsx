@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, Building2, Check } from "lucide-react";
 import type { ClosedRound, Home } from "@membership/shared/api/member";
+import { MIN_RESPONDENTS } from "@membership/shared/scoring";
 import { Button } from "@meldgrove/ui/button";
 import { EmptyState } from "@meldgrove/ui/states";
 import { cn } from "@meldgrove/ui/utils";
@@ -26,7 +27,12 @@ function StartSection({ home }: { home: Home }) {
   const t = useT(messages);
   const { openRound: round, people } = home;
   const steps = [
-    { title: t("how1"), text: t("how1Text"), state: t("how1State", { count: people }), done: people > 1 },
+    {
+      title: t("how1"),
+      text: t("how1Text"),
+      state: t("how1State", { count: people }),
+      done: people >= MIN_RESPONDENTS,
+    },
     {
       title: t("how2"),
       text: t("how2Text"),

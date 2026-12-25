@@ -106,7 +106,7 @@ export const DEMO_ORGANIZATIONS: DemoOrganization[] = [
         steps: 1,
       },
       {
-        experiment: "KI-Sprechstunde unter Kolleg*innen",
+        experiment: "KI-Sprechstunde im Team",
         owner: 3,
         every: 14,
         goal: "Jede Woche lernen mindestens zwei Personen etwas Neues.",
@@ -197,7 +197,7 @@ export const DEMO_ORGANIZATIONS: DemoOrganization[] = [
         steps: 3,
       },
       {
-        experiment: "KI-Sprechstunde unter Kolleg*innen",
+        experiment: "KI-Sprechstunde im Team",
         owner: 1,
         every: 14,
         checkIns: [["on_track", null]],
@@ -251,7 +251,7 @@ export const DEMO_ORGANIZATIONS: DemoOrganization[] = [
         learning: "Ohne Export der Vorlagen ging nichts. Das holen wir zuerst nach.",
       },
       {
-        experiment: "KI-Sprechstunde unter Kolleg*innen",
+        experiment: "KI-Sprechstunde im Team",
         owner: 0,
         every: 14,
         checkIns: [["difficult", "Freitags ist kaum jemand da."]],
@@ -357,7 +357,7 @@ export const DEMO_ORGANIZATIONS: DemoOrganization[] = [
     people: ["Rosa Gartenzaun", "Mateo Hausflur", "Wilma Klingelschild", "Ole Treppenhaus"],
     invited: [{ name: "Nuria Dachluke", daysAgo: 4 }],
     lastRoundDaysAgo: 33,
-    closedRounds: [2, 4],
+    closedRounds: [3, 4],
     level: 2.0,
     rise: 0.45,
     strong: ["people", "adaptability"],

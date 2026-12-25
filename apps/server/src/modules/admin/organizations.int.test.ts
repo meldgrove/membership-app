@@ -201,8 +201,15 @@ describe("members", () => {
   it("keeps a lead, closes a round nobody else is missing from, and keeps admins", async () => {
     const organization = await createOrganization();
     const lead = await createUser({ organizationId: organization.id, role: "lead" });
+    const others = [
+      await createUser({ organizationId: organization.id }),
+      await createUser({ organizationId: organization.id }),
+    ];
     const both = await createUser({ organizationId: organization.id, adminRole: "admin" });
-    await openRound(organization.id, [lead.id]);
+    await openRound(
+      organization.id,
+      [lead, ...others].map(({ id }) => id),
+    );
     expect((await api("DELETE", `/members/${lead.id}`)).body.error.code).toBe("last_lead");
     expect((await api("PATCH", `/members/${lead.id}`, { role: "member" })).body.error.code).toBe("last_lead");
     expect((await api("PATCH", `/members/${both.id}`, { name: "Kim" })).body.name).toBe("Kim");
@@ -210,7 +217,7 @@ describe("members", () => {
     const run = await createRun(organization.id, { ownerId: both.id });
     expect((await api("DELETE", `/members/${both.id}`)).status).toBe(200);
     const { body } = await api("GET", `/organizations/${organization.id}`);
-    expect(body.rounds[0]).toMatchObject({ status: "closed", respondents: 1, scores: null });
+    expect(body.rounds[0]).toMatchObject({ status: "closed", respondents: 3 });
     expect(body.runs).toMatchObject([{ id: run.id, owner: null }]);
     const [kept] = await getDb().select().from(users).where(eq(users.id, both.id));
     expect(kept).toMatchObject({ organizationId: null, adminRole: "admin" });

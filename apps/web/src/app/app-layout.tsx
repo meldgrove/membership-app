@@ -20,13 +20,15 @@ const messages = defineMessages({
     paused: "Eure Mitgliedschaft pausiert",
     ended: "Eure Mitgliedschaft ist beendet",
     endedOn: "Eure Mitgliedschaft endete am {date}",
-    readOnly: "Ihr könnt alles lesen und herunterladen, aber nichts ändern.",
+    readOnly:
+      "Ihr könnt alles lesen und herunterladen, aber nichts ändern. Bei Fragen schreibt uns unter Hilfe.",
   },
   en: {
     paused: "Your membership is paused",
     ended: "Your membership has ended",
     endedOn: "Your membership ended on {date}",
-    readOnly: "You can read and download everything, but not change anything.",
+    readOnly:
+      "You can read and download everything, but not change anything. If you have questions, write to us under Help.",
   },
 });
 
@@ -84,7 +86,7 @@ export function AppLayout() {
   return (
     <CrumbsProvider value={setCrumbs}>
       <AppFrame
-        app={{ name: appName, icon: <AppTile data-app-tile="" /> }}
+        app={{ name: appName, icon: AppTile() }}
         nav={[
           {
             items: NAVIGATION.filter((item) => me.organization || item.href === "/").map((item) => ({

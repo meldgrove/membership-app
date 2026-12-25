@@ -1,6 +1,7 @@
-import { createRoute } from "@tanstack/react-router";
+import { createRoute, lazyRouteComponent } from "@tanstack/react-router";
 import { appRoute } from "@/routes/app";
-import { DashboardPage } from "./dashboard-page";
+
+const DashboardPage = lazyRouteComponent(() => import("./dashboard-page"), "DashboardPage");
 
 export const routes = [
   createRoute({ getParentRoute: () => appRoute, path: "/", component: DashboardPage }),

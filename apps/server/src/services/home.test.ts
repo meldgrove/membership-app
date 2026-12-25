@@ -50,7 +50,10 @@ const types = (changes: Parameters<typeof facts>[0]) =>
   tasksFor(facts(changes), day).map((task) => task.type);
 
 it("guides a new lead", () => {
-  expect(types({})).toEqual(["add_passkey", "invite_colleagues", "start_round"]);
+  expect(types({ people: 2 })).toEqual(["invite_colleagues", "add_passkey"]);
+  expect(types({ people: 3 })).toEqual(["start_round", "add_passkey"]);
+  const admin = { id: "me", adminRole: "admin" as const, passkeys: 0, role: "lead" as const };
+  expect(types({ person: admin })).toEqual(["add_passkey", "invite_colleagues"]);
 });
 
 it("asks a lead to remind others only after their own answers", () => {
@@ -70,7 +73,7 @@ it("shows my own check-ins of the next two days", () => {
 });
 
 it("asks for a focus and an experiment once there are results, and nothing when read-only", () => {
-  expect(types({ people: 5, results })).toEqual(["add_passkey", "choose_focus", "start_experiment"]);
+  expect(types({ people: 5, results })).toEqual(["choose_focus", "start_experiment", "add_passkey"]);
   expect(types({ state: "paused" })).toEqual([]);
 });
 

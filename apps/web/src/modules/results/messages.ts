@@ -32,9 +32,6 @@ export const messages = defineMessages({
     history: "Alle Runden",
     historyText: "Der Durchschnitt je Bereich, die neueste Runde links.",
     people: "Personen",
-    fewTitle: "Weniger als drei Personen haben geantwortet",
-    fewText:
-      "Zum Schutz der Einzelnen zeigen wir deshalb keine Ergebnisse je Aussage. Auch bei den Durchschnitten könnt ihr vielleicht erraten, wer was geantwortet hat. Geht behutsam damit um.",
     // One dimension
     roundLabel: "Runde",
     roundOption: "Runde {number} ({date})",
@@ -93,9 +90,6 @@ export const messages = defineMessages({
     history: "All rounds",
     historyText: "The average per area, with the newest round on the left.",
     people: "People",
-    fewTitle: "Fewer than three people answered",
-    fewText:
-      "To protect them, we show no results per statement. Even with the averages you may be able to guess who answered what. Handle them with care.",
     roundLabel: "Round",
     roundOption: "Round {number} ({date})",
     ofFive: "of 5",

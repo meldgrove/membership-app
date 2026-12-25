@@ -1,7 +1,8 @@
-import { createRoute } from "@tanstack/react-router";
+import { createRoute, lazyRouteComponent } from "@tanstack/react-router";
 import { appRoute, superadminOnly } from "@/routes/app";
 import { logSearch } from "./filters";
-import { LogPage } from "./log-page";
+
+const LogPage = lazyRouteComponent(() => import("./log-page"), "LogPage");
 
 const logRoute = createRoute({
   getParentRoute: () => appRoute,

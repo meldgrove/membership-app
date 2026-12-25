@@ -61,7 +61,7 @@ export function Welcome() {
 
   return (
     <SignInPage
-      app={{ name: appName, icon: <AppTile data-app-tile="" /> }}
+      app={{ name: appName, icon: AppTile() }}
       tagline={t("tagline")}
       title={t("title")}
       description={me.organization ? t("organization", { name: me.organization.name }) : undefined}

@@ -86,6 +86,7 @@ function OpenRound({ round }: { round: RoundSummary }) {
   const showError = useErrorToast();
   const [closing, setClosing] = useState(false);
   const missing = round.invited - round.respondents;
+  const closable = round.respondents >= MIN_RESPONDENTS;
 
   return (
     <>
@@ -115,12 +116,14 @@ function OpenRound({ round }: { round: RoundSummary }) {
               ) : null}
             </div>
           )}
-          {may.lead && round.respondents > 0 ? (
+          {may.lead ? (
             <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-              <p className="text-muted-foreground text-sm">{t("closeHint")}</p>
-              <Button variant="outline" onClick={() => setClosing(true)}>
-                {t("close")}
-              </Button>
+              <p className="text-muted-foreground text-sm">{t(closable ? "closeHint" : "closeLater")}</p>
+              {closable ? (
+                <Button variant="outline" onClick={() => setClosing(true)}>
+                  {t("close")}
+                </Button>
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -137,24 +140,28 @@ function OpenRound({ round }: { round: RoundSummary }) {
           toast.success(t("closed", { number: round.number }));
         }}
       >
-        <div className="text-muted-foreground space-y-2 text-sm max-sm:text-center">
-          {missing > 0 ? <p>{t("closeMissing", { count: missing })}</p> : null}
-          {round.respondents < MIN_RESPONDENTS ? <p>{t("closeFew")}</p> : null}
-        </div>
+        {missing > 0 ? (
+          <p className="text-muted-foreground text-sm max-sm:text-center">
+            {t("closeMissing", { count: missing })}
+          </p>
+        ) : null}
       </ConfirmDialog>
     </>
   );
 }
 
-function NoOpenRound({ first, nextRoundOn }: { first: boolean; nextRoundOn: string | null }) {
+function NoOpenRound({ first, list }: { first: boolean; list: RoundList }) {
   const t = useT(messages);
   const format = useFormatter();
   const may = useMay();
   const start = useStartRound();
   const showError = useErrorToast();
   const [starting, setStarting] = useState(false);
-  const next = nextRoundOn ? t("nextOn", { date: format.date(nextRoundOn) }) : null;
-  const hint = may.lead ? t(first ? "firstText" : "startNowText") : t(first ? "memberFirst" : "memberNext");
+  const next = list.nextRoundOn ? t("nextOn", { date: format.date(list.nextRoundOn) }) : null;
+  const enough = list.people >= MIN_RESPONDENTS;
+  const hint = may.lead
+    ? t(!enough ? "tooFew" : first ? "firstText" : "startNowText")
+    : t(first ? "memberFirst" : "memberNext");
 
   return (
     <Section title={t(first && may.lead ? "firstTitle" : "noneTitle")}>
@@ -168,7 +175,12 @@ function NoOpenRound({ first, nextRoundOn }: { first: boolean; nextRoundOn: stri
           ) : null}
           <p className="text-muted-foreground">{may.change ? hint : t("pausedHint")}</p>
         </div>
-        {may.lead ? (
+        {may.lead && !enough ? (
+          <Button asChild className="w-full sm:w-fit">
+            <Link to="/team">{t("inviteTeam")}</Link>
+          </Button>
+        ) : null}
+        {may.lead && enough ? (
           <Button
             variant={first ? "default" : "outline"}
             className="w-full sm:w-fit"
@@ -233,11 +245,7 @@ function CheckView({ list }: { list: RoundList }) {
   const open = list.rounds.find((round) => round.status === "open");
   return (
     <AppPage narrow title={t("title")} description={t("description")}>
-      {open ? (
-        <OpenRound round={open} />
-      ) : (
-        <NoOpenRound first={list.rounds.length === 0} nextRoundOn={list.nextRoundOn} />
-      )}
+      {open ? <OpenRound round={open} /> : <NoOpenRound first={list.rounds.length === 0} list={list} />}
       <PastRounds rounds={list.rounds.filter((round) => round.status === "closed")} />
     </AppPage>
   );

@@ -1,6 +1,6 @@
 import { DIMENSIONS, type Dimension } from "./dimensions";
 
-/** Fewer respondents than this: no results per statement, and no scores for Meldgrove admins. */
+/** A round needs this many people to open and this many respondents to close, so that no average gives one person away. */
 export const MIN_RESPONDENTS = 3;
 /** Fewer other organizations than this: no comparison. */
 export const MIN_PEERS = 5;
@@ -31,7 +31,7 @@ export type StatementResult = {
 export type RoundResults = {
   respondents: number;
   dimensions: Record<Dimension, DimensionResult>;
-  /** By statement id. Null when fewer than MIN_RESPONDENTS people answered. */
+  /** By statement id. Null below MIN_RESPONDENTS respondents. */
   statements: Record<string, StatementResult> | null;
 };
 
@@ -45,9 +45,8 @@ function spread(values: readonly number[]): number | null {
   return Math.sqrt(average(values.map((value) => (value - mean) ** 2))!);
 }
 
-/** The results of a round, from the answers of everyone who submitted. */
-export function computeResults(answers: readonly ScoredAnswer[], respondents: number): RoundResults {
-  const dimensions = Object.fromEntries(
+function dimensionResults(answers: readonly ScoredAnswer[]): RoundResults["dimensions"] {
+  return Object.fromEntries(
     DIMENSIONS.map((dimension) => {
       const own = answers.filter((answer) => answer.dimension === dimension);
       const values = own.flatMap((answer) => (answer.value === null ? [] : [answer.value]));
@@ -57,7 +56,16 @@ export function computeResults(answers: readonly ScoredAnswer[], respondents: nu
       ];
     }),
   ) as Record<Dimension, DimensionResult>;
-  if (respondents < MIN_RESPONDENTS) return { respondents, dimensions, statements: null };
+}
+
+/**
+ * The results of a round, from the answers of everyone who submitted. Below
+ * MIN_RESPONDENTS they are empty, even if such a round should ever be closed.
+ */
+export function computeResults(answers: readonly ScoredAnswer[], respondents: number): RoundResults {
+  if (respondents < MIN_RESPONDENTS)
+    return { respondents, dimensions: dimensionResults([]), statements: null };
+  const dimensions = dimensionResults(answers);
 
   const statements: Record<string, StatementResult> = {};
   for (const id of new Set(answers.map((answer) => answer.statementId))) {
@@ -77,8 +85,12 @@ export function computeResults(answers: readonly ScoredAnswer[], respondents: nu
 
 export type DimensionScores = Record<Dimension, number | null>;
 
-export const scoresOf = (results: RoundResults): DimensionScores =>
+export const scoresOf = (results: Pick<RoundResults, "dimensions">): DimensionScores =>
   Object.fromEntries(DIMENSIONS.map((key) => [key, results.dimensions[key].score])) as DimensionScores;
+
+/** One person's own scores, shown only to that person. */
+export const ownScores = (answers: readonly ScoredAnswer[]): DimensionScores =>
+  scoresOf({ dimensions: dimensionResults(answers) });
 
 /**
  * The average of other organizations per dimension. Every organization counts

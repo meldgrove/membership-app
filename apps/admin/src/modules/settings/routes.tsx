@@ -1,7 +1,8 @@
-import { createRoute, redirect } from "@tanstack/react-router";
+import { createRoute, lazyRouteComponent, redirect } from "@tanstack/react-router";
 import { appRoute, superadminOnly } from "@/routes/app";
-import { AdminsPage } from "./admins-page";
-import { RoundSettingsPage } from "./rounds-page";
+
+const AdminsPage = lazyRouteComponent(() => import("./admins-page"), "AdminsPage");
+const RoundSettingsPage = lazyRouteComponent(() => import("./rounds-page"), "RoundSettingsPage");
 
 export const routes = [
   createRoute({

@@ -22,20 +22,22 @@ export const messages = defineMessages({
     writeSubject: "Dein KI-Check wartet",
     close: "Runde jetzt beenden",
     closeHint: "Ihr müsst nicht warten, bis alle geantwortet haben.",
+    closeLater: "Ergebnisse gibt es ab drei Antworten. Dann könnt ihr die Runde auch früher beenden.",
     closeTitle: "Runde {number} jetzt beenden?",
     closeText:
       "Danach kann niemand mehr antworten, und die Ergebnisse sind sofort für alle in eurer Organisation sichtbar. Das lässt sich nicht rückgängig machen.",
     closeMissing: "{count} Personen haben noch nicht geantwortet. Angefangene Antworten zählen nicht mit.",
     closeMissing_one: "Eine Person hat noch nicht geantwortet. Angefangene Antworten zählen nicht mit.",
-    closeFew:
-      "Bisher haben weniger als drei Personen geantwortet. Dann zeigen wir keine Ergebnisse je Aussage.",
     closed: "Runde {number} ist beendet. Die Ergebnisse sind da.",
     // Between rounds
     noneTitle: "Gerade läuft keine Runde",
     pausedHint: "Neue Runden gibt es erst wieder, wenn eure Mitgliedschaft weiterläuft.",
     firstTitle: "Startet euren ersten KI-Check",
+    tooFew:
+      "Dafür braucht ihr mindestens drei Personen. Sonst ließe sich aus dem Durchschnitt erraten, wer was geantwortet hat.",
+    inviteTeam: "Team einladen",
     firstText:
-      "Lade am besten zuerst dein Team ein. Mit dem Start bekommen alle eine E-Mail und können antworten.",
+      "Lade am besten zuerst alle ein, die mitreden sollen. Mit dem Start bekommen alle eine E-Mail und können antworten.",
     nextOn: "Die nächste Runde startet von selbst am {date}.",
     startNowText:
       "Du kannst sie auch jetzt schon starten. Alle bekommen dann eine E-Mail und können antworten.",
@@ -61,7 +63,7 @@ export const messages = defineMessages({
     privacy1: "Nicht deine Kolleginnen und Kollegen, nicht die Leitung und nicht das Team von Meldgrove.",
     privacy2: "Deine Organisation sieht nur Durchschnitte, und erst, wenn die Runde beendet ist.",
     privacy3:
-      "Haben weniger als drei Personen geantwortet, könnten andere aus dem Durchschnitt erraten, was du geantwortet hast.",
+      "Ergebnisse gibt es erst, wenn mindestens drei Personen geantwortet haben. So lässt sich kaum erraten, wer was geantwortet hat.",
     begin: "Los geht’s",
     stepOf: "Bereich {number} von {of}",
     steps: "Bereiche",
@@ -125,17 +127,20 @@ export const messages = defineMessages({
     writeSubject: "Your AI check is waiting",
     close: "Close the round now",
     closeHint: "You do not have to wait until everyone has answered.",
+    closeLater: "Results need at least three answers. Then you can also close the round early.",
     closeTitle: "Close round {number} now?",
     closeText:
       "After that nobody can answer any more, and everyone in your organization sees the results at once. This cannot be undone.",
     closeMissing: "{count} people have not answered yet. Answers that were not sent do not count.",
     closeMissing_one: "One person has not answered yet. Answers that were not sent do not count.",
-    closeFew: "So far, fewer than three people have answered. Then we show no results per statement.",
     closed: "Round {number} is closed. The results are here.",
     noneTitle: "No round is open right now",
     pausedHint: "New rounds start again once your membership continues.",
     firstTitle: "Start your first AI check",
-    firstText: "It is best to invite your team first. When you start, everyone gets an email and can answer.",
+    tooFew: "You need at least three people. Otherwise the average would give away who answered what.",
+    inviteTeam: "Invite your team",
+    firstText:
+      "It is best to first invite everyone who should have a say. When you start, everyone gets an email and can answer.",
     nextOn: "The next round starts by itself on {date}.",
     startNowText: "You can also start it now. Everyone then gets an email and can answer.",
     startRound: "Start a round",
@@ -158,7 +163,8 @@ export const messages = defineMessages({
     privacyTitle: "Nobody sees your answers",
     privacy1: "Not your colleagues, not your leads and not the Meldgrove team.",
     privacy2: "Your organization only sees averages, and only once the round is closed.",
-    privacy3: "If fewer than three people answer, others may be able to guess your answers from the average.",
+    privacy3:
+      "There are no results until at least three people have answered. That makes it hard to guess who answered what.",
     begin: "Get started",
     stepOf: "Area {number} of {of}",
     steps: "Areas",

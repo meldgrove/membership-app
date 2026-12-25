@@ -217,7 +217,7 @@ export const DEFAULT_EXPERIMENTS: ExperimentInput[] = [
   },
   {
     dimension: "people",
-    title: t("KI-Sprechstunde unter Kolleg*innen", "AI hour among colleagues"),
+    title: t("KI-Sprechstunde im Team", "AI hour for the team"),
     summary: t(
       "Eine feste Stunde pro Woche, in der ihr an echten Aufgaben gemeinsam KI ausprobiert.",
       "A fixed hour each week to try AI together on real tasks.",

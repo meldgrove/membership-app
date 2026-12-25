@@ -39,7 +39,8 @@ function MemberMenu({ member, onAsk }: { member: TeamMember; onAsk: (asking: Ask
       { onSuccess: () => toast.success(t("roleChanged")), onError: showError },
     );
   return (
-    <DropdownMenu>
+    // Not modal: the confirm dialog opens from it, and two modal layers would leave the page locked.
+    <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"

@@ -62,6 +62,26 @@ describe("sign-in with a code by email", () => {
     expect((await signIn(otp!)).status).toBe(400);
   });
 
+  it("does not tell by its errors whether there is an account", async () => {
+    const organization = await createOrganization();
+    const user = await createUser({ organizationId: organization.id });
+    const otp = await codeFor(user.email);
+    const wrong = otp === "000000" ? "111111" : "000000";
+    const attempts = async (email: string) => {
+      const seen = [];
+      for (let count = 0; count < 5; count += 1) {
+        const { status, body } = await member("POST", "/api/auth/sign-in/email-otp", {
+          body: { email, otp: wrong },
+        });
+        seen.push({ status, body });
+      }
+      return seen;
+    };
+    const known = await attempts(user.email);
+    expect(known[4]).toMatchObject({ status: 400, body: { code: "INVALID_OTP" } });
+    expect(known).toEqual(await attempts("nobody@example.org"));
+  });
+
   it("serves no other endpoint of the authentication library", async () => {
     for (const path of ["/update-user", "/email-otp/reset-password", "/sign-up/email", "/change-email"])
       expect((await member("POST", `/api/auth${path}`, { body: {} })).status).toBe(404);

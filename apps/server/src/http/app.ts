@@ -84,7 +84,12 @@ function memberApp() {
     headers.set(CLIENT_IP_HEADER, clientIp(c) ?? "unknown");
     const init: RequestInit = { method: c.req.method, headers, signal: c.req.raw.signal };
     if (c.req.method !== "GET") init.body = await c.req.text();
-    return auth().handler(new Request(c.req.raw.url, init));
+    const response = await auth().handler(new Request(c.req.raw.url, init));
+    // The library says "expired" or "too many attempts" only for addresses that
+    // have an account. One answer for all does not tell which ones do.
+    if (c.req.path === "/api/auth/sign-in/email-otp" && response.status >= 400 && response.status < 429)
+      return c.json({ code: "INVALID_OTP", message: "This code is not valid" }, 400);
+    return response;
   };
   for (const [method, route] of AUTH_ROUTES) app.on(method, `/api/auth${route}`, authHandler);
 

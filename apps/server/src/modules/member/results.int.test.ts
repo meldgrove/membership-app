@@ -122,22 +122,22 @@ describe("results", () => {
     expect(theirs.statements[0]).not.toHaveProperty("mine");
   });
 
-  it("show no result per statement below three respondents", async () => {
+  it("show nothing should a round ever have fewer than three respondents", async () => {
     const { organization, cookie } = await lead();
     await closedRound(organization.id, 1, [1, 5]);
     const { statements: list, result } = (await get(cookie, "/results/dimensions/people")).body;
-    expect(result).toEqual({ score: 3, answers: 4, unsure: 0 });
+    expect(result).toEqual({ score: null, answers: 0, unsure: 0 });
     expect(list[0]).toMatchObject({ result: null, previous: null, disagreement: false });
   });
 
   it("compare with five other active organizations, never with fewer", async () => {
     const { organization, cookie } = await lead();
-    await closedRound(organization.id, 1, [1]);
+    await closedRound(organization.id, 1, [1, 1, 1]);
     const others = [];
     for (let index = 0; index < 5; index++) {
       const peer = await createOrganization();
-      await closedRound(peer.id, 1, [1]);
-      await closedRound(peer.id, 2, [index + 1]);
+      await closedRound(peer.id, 1, [1, 1, 1]);
+      await closedRound(peer.id, 2, Array<number>(3).fill(index + 1));
       others.push(peer);
     }
     expect((await get(cookie, "/results")).body.peers).toEqual(all(3));
@@ -294,14 +294,14 @@ it("needs a sign-in and an organization everywhere", async () => {
 
 it("puts the start page together", async () => {
   const { organization, cookie } = await lead();
+  for (let count = 0; count < 2; count += 1) await createUser({ organizationId: organization.id });
   await closedRound(organization.id, 1, [2, 2, 2]);
   const { body } = await get(cookie, "/home");
-  expect(body).toMatchObject({ openRound: null, people: 1, runs: [], results: { rounds: [{ number: 1 }] } });
+  expect(body).toMatchObject({ openRound: null, people: 3, runs: [], results: { rounds: [{ number: 1 }] } });
   expect(body.nextRoundOn > addDays(today(), 80)).toBe(true);
   expect(body.tasks.map((task: { type: string }) => task.type)).toEqual([
-    "add_passkey",
-    "invite_colleagues",
     "choose_focus",
     "start_experiment",
+    "add_passkey",
   ]);
 });

@@ -57,6 +57,12 @@ async function answerAll(roundId: string, client: Client, value: number | null =
 }
 const submit = (roundId: string, { cookie }: Client) =>
   member("POST", `/api/v1/rounds/${roundId}/submit`, { cookie });
+async function answerAndSubmit(roundId: string, clients: Client[], value?: number) {
+  for (const client of clients) {
+    await answerAll(roundId, client, value);
+    await submit(roundId, client);
+  }
+}
 const emailsOf = async (kind: string) =>
   (await getDb().select().from(emails).where(eq(emails.kind, kind))).map((email) => email.userId);
 const roundOf = async (id: string) => (await getDb().select().from(rounds).where(eq(rounds.id, id)))[0]!;
@@ -83,7 +89,7 @@ describe("opening a round", () => {
   });
 
   it("opens only one when two leads are equally fast", async () => {
-    const { organization, lead } = await team(1);
+    const { organization, lead } = await team(2);
     const other = await person(organization.id, "lead");
     const results = await Promise.all(
       [lead, other].map(({ cookie }) => member("POST", "/api/v1/rounds", { cookie })),
@@ -93,7 +99,7 @@ describe("opening a round", () => {
   });
 
   it("is for leads of active memberships, and needs statements", async () => {
-    const { lead, people } = await team(2);
+    const { lead, people } = await team(3);
     expect((await member("POST", "/api/v1/rounds", { cookie: people[1]!.cookie })).status).toBe(403);
     const ended = await team(1, { membershipEnd: addDays(today(), -1) });
     const refused = await member("POST", "/api/v1/rounds", { cookie: ended.lead.cookie });
@@ -103,11 +109,20 @@ describe("opening a round", () => {
       "no_statements",
     );
   });
+
+  it("needs three people, invited ones included", async () => {
+    const { organization, lead } = await team(2);
+    const start = () => member("POST", "/api/v1/rounds", { cookie: lead.cookie });
+    expect((await start()).body.error.code).toBe("too_few_people");
+    await person(organization.id, "member", { joinedAt: null });
+    expect((await member("GET", "/api/v1/rounds", { cookie: lead.cookie })).body.people).toBe(3);
+    expect((await start()).status).toBe(201);
+  });
 });
 
 describe("answering", () => {
   it("saves, changes and submits my own answers only", async () => {
-    const { lead, people } = await team(2);
+    const { lead, people } = await team(3);
     const id = await open(lead);
     const path = `/api/v1/rounds/${id}`;
     const { cookie } = people[1]!;
@@ -134,7 +149,7 @@ describe("answering", () => {
   });
 
   it("lets someone who joined later take part", async () => {
-    const { organization, lead } = await team(1);
+    const { organization, lead } = await team(3);
     const id = await open(lead);
     const late = await person(organization.id);
     await answerAll(id, late);
@@ -142,7 +157,7 @@ describe("answering", () => {
   });
 
   it("hides another organization's round", async () => {
-    const id = await open((await team(1)).lead);
+    const id = await open((await team(3)).lead);
     const { cookie } = (await team(1)).lead;
     const body = { statementId: crypto.randomUUID(), value: 1 };
     for (const [method, path, data] of [
@@ -156,7 +171,7 @@ describe("answering", () => {
   });
 
   it("is read-only while the membership is paused", async () => {
-    const { organization, lead } = await team(1);
+    const { organization, lead } = await team(3);
     const id = await open(lead);
     await answerAll(id, lead);
     await getDb().update(organizations).set({ paused: true }).where(eq(organizations.id, organization.id));
@@ -186,78 +201,75 @@ describe("closing", () => {
   });
 
   it("waits for invited people who never signed in", async () => {
-    const { organization, lead } = await team(1);
+    const { organization, lead, people } = await team(3);
     await person(organization.id, "member", { joinedAt: null });
     const id = await open(lead);
-    await answerAll(id, lead);
-    expect((await submit(id, lead)).body.round).toMatchObject({ status: "open", respondents: 1, invited: 2 });
+    await answerAndSubmit(id, people);
+    const { body } = await member("GET", "/api/v1/rounds", { cookie: lead.cookie });
+    expect(body.rounds).toMatchObject([{ status: "open", respondents: 3, invited: 4 }]);
   });
 
   it("closes early without counting drafts, and deletes them", async () => {
-    const { lead, people } = await team(3);
+    const { lead, people } = await team(5);
     const id = await open(lead);
     const close = (client: Client) => member("POST", `/api/v1/rounds/${id}/close`, { cookie: client.cookie });
     await answerAll(id, people[1]!, 1);
-    expect((await close(lead)).body.error.code).toBe("no_answers");
+    await answerAndSubmit(id, [lead, people[2]!], 5);
+    expect((await close(lead)).body.error.code).toBe("too_few_answers");
     expect((await close(people[1]!)).status).toBe(403);
-    await answerAll(id, lead, 5);
-    await submit(id, lead);
+    await answerAndSubmit(id, [people[3]!], 5);
     const { body } = await close(lead);
-    expect(body).toMatchObject({ status: "closed", respondents: 1, invited: 3 });
+    expect(body).toMatchObject({ status: "closed", respondents: 3, invited: 5 });
     expect((await roundOf(id)).results).toMatchObject({
-      statements: null,
-      dimensions: { people: { score: 5, answers: 2 } },
+      dimensions: { people: { score: 5, answers: 6 } },
     });
-    expect(await getDb().$count(submissions)).toBe(1);
+    expect(await getDb().$count(submissions)).toBe(3);
     expect((await submit(id, people[1]!)).body.error.code).toBe("round_closed");
     expect((await close(lead)).body.error.code).toBe("round_closed");
   });
 
   it("never loses or half-counts an answer that races the close", async () => {
-    const { lead, people } = await team(3);
+    const { lead, people } = await team(5);
     const id = await open(lead);
-    await answerAll(id, lead);
-    await submit(id, lead);
-    await answerAll(id, people[1]!);
+    await answerAndSubmit(id, people.slice(0, 3));
+    await answerAll(id, people[3]!);
     const [closed, submitted, saved] = await Promise.all([
       member("POST", `/api/v1/rounds/${id}/close`, { cookie: lead.cookie }),
-      submit(id, people[1]!),
+      submit(id, people[3]!),
       member("PUT", `/api/v1/rounds/${id}/answers`, {
-        cookie: people[2]!.cookie,
+        cookie: people[4]!.cookie,
         body: { statementId: (await roundOf(id)).statements[0]!.id, value: 1 },
       }),
     ]);
     expect(closed!.status).toBe(200);
     expect([200, 409]).toContain(submitted!.status);
     expect([200, 409]).toContain(saved!.status);
-    const counted = submitted!.status === 200 ? 2 : 1;
+    const counted = submitted!.status === 200 ? 4 : 3;
     expect((await roundOf(id)).results!.respondents).toBe(counted);
     expect(await getDb().$count(submissions)).toBe(counted);
   });
 
   it("closes when the last person it waited for is removed, and keeps results after people leave", async () => {
-    const { lead, people } = await team(3);
+    const { lead, people } = await team(4);
     const id = await open(lead);
-    for (const client of people.slice(0, 2)) {
-      await answerAll(id, client);
-      await submit(id, client);
-    }
+    await answerAndSubmit(id, people.slice(0, 3));
     const remove = (client: Client) => member("DELETE", `/api/v1/team/${client.id}`, { cookie: lead.cookie });
-    expect((await remove(people[2]!)).body.members).toHaveLength(2);
+    expect((await remove(people[3]!)).body.members).toHaveLength(3);
     await remove(people[1]!);
     const { body } = await member("GET", "/api/v1/rounds", { cookie: lead.cookie });
-    expect(body.rounds).toMatchObject([{ id, status: "closed", respondents: 2, invited: 2 }]);
+    expect(body.rounds).toMatchObject([{ id, status: "closed", respondents: 3, invited: 3 }]);
+    // Two people are left: the next round would not open.
+    expect(body.nextRoundOn).toBeNull();
   });
 
   it("logs who took part, never an answer", async () => {
-    const { lead } = await team(1);
+    const { lead, people } = await team(3);
     const id = await open(lead);
-    await answerAll(id, lead);
-    await submit(id, lead);
+    await answerAndSubmit(id, people);
     const log = await getDb().select().from(auditLog).orderBy(auditLog.id);
     expect(log.map((row) => [row.action, row.actorName, row.subject])).toEqual([
       ["round.opened", "Test Person", "#1"],
-      ["answers.submitted", "Test Person", "#1"],
+      ...Array(3).fill(["answers.submitted", "Test Person", "#1"]),
       ["round.closed", null, "#1"],
     ]);
   });
@@ -267,12 +279,11 @@ describe("the jobs", () => {
   const change = (id: string, values: Partial<typeof rounds.$inferInsert>) =>
     getDb().update(rounds).set(values).where(eq(rounds.id, id));
 
-  it("close overdue rounds with answers and extend the others", async () => {
-    const [answered, empty, current] = [await team(2), await team(2), await team(2)];
-    const ids = [await open(answered.lead), await open(empty.lead), await open(current.lead)];
-    await answerAll(ids[0]!, answered.lead);
-    await submit(ids[0]!, answered.lead);
-    await answerAll(ids[1]!, empty.lead);
+  it("close overdue rounds with enough answers and extend the others", async () => {
+    const [answered, few, current] = [await team(4), await team(4), await team(3)];
+    const ids = [await open(answered.lead), await open(few.lead), await open(current.lead)];
+    await answerAndSubmit(ids[0]!, answered.people.slice(0, 3));
+    await answerAndSubmit(ids[1]!, few.people.slice(0, 2));
     const yesterday = addDays(today(), -1);
     for (const id of ids.slice(0, 2)) await change(id, { dueOn: yesterday, remindedAt: new Date() });
     await change(ids[2]!, { dueOn: today() });
@@ -285,17 +296,16 @@ describe("the jobs", () => {
       remindedAt: null,
     });
     expect(await roundOf(ids[2]!)).toMatchObject({ closedAt: null, dueOn: today() });
-    expect(await emailsOf("results_ready")).toHaveLength(2);
+    expect(await emailsOf("results_ready")).toHaveLength(4);
   });
 
   it("open the next round of active organizations once, and never a first one", async () => {
     await putSettings(getDb(), { roundEveryMonths: 2, roundDays: 10 });
     await team(1);
     const finished = async (values: Parameters<typeof team>[1], openedOn: string) => {
-      const { organization, lead } = await team(1, values);
+      const { organization, lead, people } = await team(3, values);
       const id = await open(lead);
-      await answerAll(id, lead);
-      await submit(id, lead);
+      await answerAndSubmit(id, people);
       await change(id, { openedAt: new Date(`${openedOn}T10:00:00Z`) });
       return organization.id;
     };
@@ -305,6 +315,9 @@ describe("the jobs", () => {
     await finished({}, old).then((id) =>
       getDb().update(organizations).set({ paused: true }).where(eq(organizations.id, id)),
     );
+    const shrunk = await finished({}, old);
+    const [gone] = await getDb().select().from(users).where(eq(users.organizationId, shrunk));
+    await getDb().delete(users).where(eq(users.id, gone!.id));
     await Promise.all([openDueRounds(), openDueRounds()]);
     await openDueRounds();
     const second = await getDb().select().from(rounds).where(eq(rounds.number, 2));
@@ -330,10 +343,12 @@ describe("the jobs", () => {
   });
 
   it("go on when one organization fails", async () => {
-    const [broken, fine] = [await team(1), await team(1)];
-    for (const { lead } of [broken, fine]) {
+    const [broken, fine] = [await team(3), await team(3)];
+    for (const { lead, people } of [broken, fine]) {
       const id = await open(lead);
-      await getDb().insert(submissions).values({ roundId: id, userId: lead.id, submittedAt: new Date() });
+      await getDb()
+        .insert(submissions)
+        .values(people.map((one) => ({ roundId: id, userId: one.id, submittedAt: new Date() })));
       await change(id, { dueOn: addDays(today(), -1) });
     }
     // A copy that cannot be read makes this organization's round fail.

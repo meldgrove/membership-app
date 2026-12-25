@@ -10,7 +10,8 @@ export const messages = defineMessages({
     due: "bis {date}",
     overdue: "fällig seit {date}",
     invite_colleagues: "Lade dein Team ein",
-    invite_colleagues_text: "Je mehr Menschen antworten, desto genauer wird euer Bild.",
+    invite_colleagues_text:
+      "Für den KI-Check braucht ihr mindestens drei Personen. Je mehr mitmachen, desto genauer wird euer Bild.",
     invite_colleagues_action: "Team einladen",
     start_round: "Startet euren ersten KI-Check",
     start_round_text: "Alle in eurer Organisation bekommen eine E-Mail und können antworten.",
@@ -70,7 +71,8 @@ export const messages = defineMessages({
     due: "by {date}",
     overdue: "due since {date}",
     invite_colleagues: "Invite your team",
-    invite_colleagues_text: "The more people answer, the clearer your picture becomes.",
+    invite_colleagues_text:
+      "The AI check needs at least three people. The more take part, the clearer your picture becomes.",
     invite_colleagues_action: "Invite your team",
     start_round: "Start your first AI check",
     start_round_text: "Everyone in your organization gets an email and can answer.",

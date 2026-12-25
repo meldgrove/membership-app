@@ -10,7 +10,6 @@ import { cn } from "@meldgrove/ui/utils";
 import { useErrorMessage } from "@membership/client/errors";
 import { useFormatter } from "@membership/client/format";
 import { useT } from "@membership/client/i18n";
-import { useMay } from "@/app/me";
 import { AppPage } from "@/app/page";
 import { QueryView } from "@/components/parts";
 import { focusField } from "@/lib/focus-field";
@@ -88,7 +87,6 @@ function ReplyForm({ thread }: { thread: SupportThreadDetail }) {
 
 function ThreadView({ thread }: { thread: SupportThreadDetail }) {
   const t = useT(messages);
-  const may = useMay();
   const client = useQueryClient();
   // Loading it marked it as read: refresh the count in the sidebar.
   useEffect(() => {
@@ -111,7 +109,7 @@ function ThreadView({ thread }: { thread: SupportThreadDetail }) {
           <MessageBubble key={message.id} message={message} />
         ))}
       </ul>
-      {may.change ? <ReplyForm thread={thread} /> : null}
+      <ReplyForm thread={thread} />
     </AppPage>
   );
 }

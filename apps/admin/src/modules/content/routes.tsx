@@ -1,9 +1,10 @@
-import { createRoute, redirect } from "@tanstack/react-router";
+import { createRoute, lazyRouteComponent, redirect } from "@tanstack/react-router";
 import { appRoute } from "@/routes/app";
-import { ExperimentPage } from "./experiment-page";
-import { ExperimentsPage } from "./experiments-page";
 import { experimentSearch } from "./filters";
-import { StatementsPage } from "./statements-page";
+
+const ExperimentPage = lazyRouteComponent(() => import("./experiment-page"), "ExperimentPage");
+const ExperimentsPage = lazyRouteComponent(() => import("./experiments-page"), "ExperimentsPage");
+const StatementsPage = lazyRouteComponent(() => import("./statements-page"), "StatementsPage");
 
 const contentRoute = createRoute({
   getParentRoute: () => appRoute,

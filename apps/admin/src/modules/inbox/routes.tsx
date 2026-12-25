@@ -1,7 +1,8 @@
-import { createRoute } from "@tanstack/react-router";
+import { createRoute, lazyRouteComponent } from "@tanstack/react-router";
 import { appRoute } from "@/routes/app";
 import { inboxSearch } from "./filters";
-import { InboxPage } from "./inbox-page";
+
+const InboxPage = lazyRouteComponent(() => import("./inbox-page"), "InboxPage");
 
 const inboxRoute = createRoute({
   getParentRoute: () => appRoute,
