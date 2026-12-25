@@ -81,6 +81,16 @@ test("the admin app is accessible", async ({ page }) => {
     ["/organizations", "Organisationen"],
     ["/members", "Mitglieder"],
     ["/analytics", "Auswertung"],
+  ] as const) {
+    await page.goto(ADMIN_URL + path);
+    await check(page, heading);
+  }
+});
+
+test("the admin app's settings and content are accessible", async ({ page }) => {
+  test.slow();
+  await signInAdmin(page, await addPerson({ name: "Toni Muster", adminRole: "superadmin" }));
+  for (const [path, heading] of [
     ["/content/statements", "Aussagen"],
     ["/content/experiments", "Experimente"],
     ["/settings/admins", "Admins"],
@@ -92,6 +102,11 @@ test("the admin app is accessible", async ({ page }) => {
     await page.goto(ADMIN_URL + path);
     await check(page, heading);
   }
+});
+
+test("the admin app's pages about one thing are accessible", async ({ page }) => {
+  test.slow();
+  await signInAdmin(page, await addPerson({ name: "Toni Muster", adminRole: "superadmin" }));
   await page.goto(`${ADMIN_URL}/organizations?q=Beispielwerk`);
   await openFirst(page, "/organizations/");
   await check(page, "Beispielwerk e. V.");

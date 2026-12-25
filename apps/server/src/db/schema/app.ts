@@ -144,6 +144,8 @@ export const runs = pgTable(
     /** The check-in day the owner was last reminded of. */
     remindedFor: date("reminded_for"),
     goal: text("goal"),
+    /** The experiment's steps when it started, so that later edits do not mix up which are done. */
+    steps: jsonb("steps").$type<LocalizedText[]>().notNull(),
     stepsDone: jsonb("steps_done").$type<number[]>().notNull().default([]),
     outcome: text("outcome").$type<RunOutcome>(),
     learning: text("learning"),

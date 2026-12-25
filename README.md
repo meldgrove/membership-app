@@ -72,5 +72,3 @@ To start again with empty data: `docker compose -f compose.dev.yaml down -v`.
 - [Configuration](docs/configuration.md): every environment variable
 - [Deployment](docs/deployment.md): a Linux server with Docker and Caddy,
   upgrades, backups
-
-This repository has no license: all rights reserved.

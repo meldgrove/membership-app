@@ -79,7 +79,7 @@ export async function runDetail(db: DbOrTx, organizationId: string, runId: strin
     .orderBy(desc(checkIns.createdAt), desc(checkIns.id));
   return {
     ...toRun(row),
-    steps: row.experiment.steps,
+    steps: row.run.steps,
     success: row.experiment.success,
     stepsDone: row.run.stepsDone,
     goal: row.run.goal,
@@ -124,6 +124,7 @@ export async function startRun(tx: Tx, actor: Actor, input: z.infer<typeof start
     .values({
       ...input,
       organizationId: organization.id,
+      steps: experiment.steps,
       startedOn: today(),
       nextCheckInOn: addDays(today(), input.checkInEveryDays),
     })
@@ -155,9 +156,9 @@ export async function updateRun(
   runId: string,
   input: z.infer<typeof updateRunSchema>,
 ): Promise<RunDetail> {
-  const { run, experiment } = await lockRunning(tx, organizationId, runId);
+  const { run } = await lockRunning(tx, organizationId, runId);
   if (input.ownerId && input.ownerId !== run.ownerId) await requireOwner(tx, organizationId, input.ownerId);
-  if (input.stepsDone?.some((step) => step >= experiment.steps.length))
+  if (input.stepsDone?.some((step) => step >= run.steps.length))
     throw validationError({ stepsDone: "This step does not exist" });
   const stepsDone = input.stepsDone && [...new Set(input.stepsDone)].sort((a, b) => a - b);
   if (Object.keys(input).length > 0)

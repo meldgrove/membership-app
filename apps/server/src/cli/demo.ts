@@ -49,7 +49,7 @@ type Context = {
   random: () => number;
   log: LogRow[];
   statements: Statement[];
-  experiments: Map<string, string>;
+  experiments: Map<string, typeof experiments.$inferSelect>;
   admins: User[];
 };
 
@@ -67,7 +67,7 @@ export async function createDemo(): Promise<void> {
       log: [],
       statements: await activeStatements(tx),
       experiments: new Map(
-        (await tx.select().from(experiments)).map((experiment) => [experiment.title.de, experiment.id]),
+        (await tx.select().from(experiments)).map((experiment) => [experiment.title.de, experiment]),
       ),
       admins: await tx
         .insert(users)
@@ -363,7 +363,7 @@ async function addRounds(
 }
 
 async function addRun(
-  { tx, random, log, experiments: ids }: Context,
+  { tx, random, log, experiments: byTitle }: Context,
   organization: Organization,
   people: User[],
   run: DemoRun,
@@ -372,6 +372,7 @@ async function addRun(
   const finished = "finishedDaysAgo" in run;
   // Check-ins count back from the next one, or from the end.
   const anchor = finished ? daysAgo(run.finishedDaysAgo) : daysAgo(-run.nextCheckInIn);
+  const experiment = byTitle.get(run.experiment)!;
   const startedOn = addDays(anchor, -run.every * (run.checkIns.length + 1));
   const finishedAt = finished ? during(anchor, random) : null;
   const createdAt = during(startedOn, random);
@@ -379,7 +380,8 @@ async function addRun(
     .insert(runs)
     .values({
       organizationId: organization.id,
-      experimentId: ids.get(run.experiment)!,
+      experimentId: experiment.id,
+      steps: experiment.steps,
       ownerId: owner.id,
       status: !finished ? "running" : run.outcome ? "done" : "stopped",
       startedOn,

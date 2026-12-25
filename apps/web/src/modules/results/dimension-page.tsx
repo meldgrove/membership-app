@@ -82,6 +82,7 @@ function TrendSection({ detail }: { detail: DimensionDetail }) {
 
 function StatementResultView({ result }: { result: StatementResult }) {
   const t = useT(messages);
+  if (result.average === null) return <p className="text-muted-foreground text-sm">{t("fewRated")}</p>;
   const total = result.distribution.reduce((sum, count) => sum + count, 0);
   const parts = result.distribution
     .map((people, index) => (people > 0 ? t("distributionPart", { people, value: index + 1 }) : null))
@@ -107,7 +108,7 @@ function StatementsSection({ detail }: { detail: DimensionDetail }) {
           <li key={id} className="grid gap-3 py-5 last:pb-0">
             <div className="flex items-start justify-between gap-6">
               <p className="max-w-prose text-sm text-pretty">{localized(text)}</p>
-              {result ? (
+              {result && result.average !== null ? (
                 <p className="shrink-0 text-xl leading-tight font-semibold tabular-nums">
                   <span className="sr-only">{t("score")}: </span>
                   {format.score(result.average)}

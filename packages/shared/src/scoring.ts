@@ -15,12 +15,13 @@ export type AnswerValue = (typeof ANSWER_VALUES)[number];
 export type ScoredAnswer = { statementId: string; dimension: Dimension; value: number | null };
 
 export type DimensionResult = {
-  /** Average of all answers from 1 to 5, not rounded; null without any answer. Never zero. */
+  /** Average of the counted answers from 1 to 5, not rounded; null without any. Never zero. */
   score: number | null;
   answers: number;
   unsure: number;
 };
 export type StatementResult = {
+  /** Null when fewer than MIN_RESPONDENTS people rated it. */
   average: number | null;
   /** How many people chose 1, 2, 3, 4 and 5. */
   distribution: [number, number, number, number, number];
@@ -59,28 +60,32 @@ function dimensionResults(answers: readonly ScoredAnswer[]): RoundResults["dimen
 }
 
 /**
- * The results of a round, from the answers of everyone who submitted. Below
- * MIN_RESPONDENTS they are empty, even if such a round should ever be closed.
+ * The results of a round, from the answers of everyone who submitted. A
+ * statement that fewer than MIN_RESPONDENTS people rated has no result, and is
+ * left out of its dimension too: the two together would give the answers away.
+ * Below MIN_RESPONDENTS respondents nothing is left.
  */
 export function computeResults(answers: readonly ScoredAnswer[], respondents: number): RoundResults {
   if (respondents < MIN_RESPONDENTS)
     return { respondents, dimensions: dimensionResults([]), statements: null };
-  const dimensions = dimensionResults(answers);
-
   const statements: Record<string, StatementResult> = {};
+  const counted: ScoredAnswer[] = [];
   for (const id of new Set(answers.map((answer) => answer.statementId))) {
     const own = answers.filter((answer) => answer.statementId === id);
-    const values = own.flatMap((answer) => (answer.value === null ? [] : [answer.value]));
+    const rated = own.flatMap((answer) => (answer.value === null ? [] : [answer.value]));
+    const enough = rated.length >= MIN_RESPONDENTS;
+    const values = enough ? rated : [];
+    counted.push(...own.filter((answer) => enough || answer.value === null));
     const distribution: StatementResult["distribution"] = [0, 0, 0, 0, 0];
     for (const value of values) distribution[value - 1]! += 1;
     statements[id] = {
       average: average(values),
       distribution,
-      unsure: own.length - values.length,
+      unsure: own.length - rated.length,
       spread: spread(values),
     };
   }
-  return { respondents, dimensions, statements };
+  return { respondents, dimensions: dimensionResults(counted), statements };
 }
 
 export type DimensionScores = Record<Dimension, number | null>;

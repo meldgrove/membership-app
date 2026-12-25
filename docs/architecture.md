@@ -83,7 +83,8 @@ Where these rules are enforced:
 
 An average of one or two people nearly names them. So a round opens only in an
 organization with at least 3 people, invited ones included, and it closes only
-with at least 3 respondents. An organization of one or two people can use the
+with at least 3 respondents. A statement that fewer than 3 of them rated (the
+others said "don't know") shows no result and does not count in its area. An organization of one or two people can use the
 experiments and write to the team, but gets no results.
 
 ## The life of a round

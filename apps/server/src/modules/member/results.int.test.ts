@@ -177,7 +177,7 @@ it("lets only leads of active memberships choose the focus", async () => {
 describe("downloads", () => {
   it("export scores for a spreadsheet in both languages", async () => {
     const { organization, cookie } = await lead({ name: "=Größe; e. V." });
-    await closedRound(organization.id, 1, [2, 3, null]);
+    await closedRound(organization.id, 1, [2, 3, 2, 3, null]);
     const de = await get(cookie, "/results/export.csv?locale=de");
     expect(de.headers.get("content-type")).toBe("text/csv; charset=utf-8");
     expect(de.headers.get("content-disposition")).toBe(
@@ -186,15 +186,15 @@ describe("downloads", () => {
     const lines = de.body.toString().split("\r\n");
     expect(lines[0].startsWith("\uFEFFOrganisation;Runde;")).toBe(true);
     expect(lines).toHaveLength(1 + 7 + 1);
-    expect(lines[1]).toBe(`"'=Größe; e. V.";1;${today()};3;4;Ausrichtung;2,50;4;2`);
+    expect(lines[1]).toBe(`"'=Größe; e. V.";1;${today()};5;6;Ausrichtung;2,50;8;2`);
     const en = await get(cookie, "/results/export.csv?locale=en");
-    expect(en.body.toString()).toContain(";Direction;2.50;4;2");
+    expect(en.body.toString()).toContain(";Direction;2.50;8;2");
     expect((await get(cookie, "/results/export.csv?locale=fr")).status).toBe(422);
   });
 
   it("make the report as a PDF", async () => {
     const { organization, cookie } = await lead({ name: "東京 🚀" });
-    await closedRound(organization.id, 1, [2, 3, null]);
+    await closedRound(organization.id, 1, [2, 3, 2, 3, null]);
     const { status, headers, body } = await get(cookie, "/results/report.pdf?locale=en");
     expect([status, headers.get("content-type")]).toEqual([200, "application/pdf"]);
     expect(headers.get("content-disposition")).toBe('attachment; filename="AI-report-round-1.pdf"');
@@ -213,6 +213,7 @@ describe("experiments", () => {
     getDb().insert(runs).values({
       organizationId,
       experimentId,
+      steps: [],
       status: "done",
       outcome,
       startedOn: today(),

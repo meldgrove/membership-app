@@ -88,6 +88,7 @@ export async function createRun(
     .values({
       organizationId,
       experimentId: experiment!.id,
+      steps: experiment!.steps,
       startedOn: addDays(today(), -20),
       checkInEveryDays: 7,
       nextCheckInOn: addDays(today(), 3),

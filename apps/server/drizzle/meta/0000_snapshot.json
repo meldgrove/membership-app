@@ -1,5 +1,5 @@
 {
-  "id": "da637b58-e8a9-4d16-b086-1e443dbc29fe",
+  "id": "cfce26f8-291b-44d2-b7ae-f607ce120b4e",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -1719,6 +1719,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "steps": {
+          "name": "steps",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
         },
         "steps_done": {
           "name": "steps_done",

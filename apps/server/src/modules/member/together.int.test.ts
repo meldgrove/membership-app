@@ -78,6 +78,12 @@ describe("runs", () => {
     });
     expect((await member("PATCH", path, { cookie, body: {} })).body.goal).toBe("More time");
     expect((await member("PATCH", path, { cookie, body: { stepsDone: [4] } })).status).toBe(422);
+    // An admin rewrites the experiment: the run keeps the steps it started with.
+    const { steps } = DEFAULT_EXPERIMENTS[0]!;
+    await getDb()
+      .update(experiments)
+      .set({ steps: [steps[2]!] });
+    expect((await member("GET", path, { cookie })).body).toMatchObject({ steps, stepsDone: [0, 2] });
     await getDb().update(runs).set({ nextCheckInOn: today() });
     await member("POST", `${path}/check-ins`, { cookie, body: { state: "stuck", note: "No time" } });
     const checked = await member("POST", `${path}/check-ins`, {

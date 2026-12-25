@@ -216,6 +216,7 @@ CREATE TABLE "runs" (
 	"next_check_in_on" date,
 	"reminded_for" date,
 	"goal" text,
+	"steps" jsonb NOT NULL,
 	"steps_done" jsonb DEFAULT '[]'::jsonb NOT NULL,
 	"outcome" text,
 	"learning" text,
