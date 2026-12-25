@@ -25,8 +25,15 @@ export async function signInAdmin(page: Page, admin: TestPerson) {
     .addCookies([{ name: "membership_admin_session", value: await addAdminSession(admin), url: ADMIN_URL }]);
 }
 
-/** A passkey device that belongs to this page and always agrees. */
+/**
+ * A passkey device that belongs to this page and always agrees. It would agree
+ * to the suggestions in the email field too, before a test can press the
+ * button, so the page is told that the browser has none.
+ */
 export async function addPasskeyDevice(page: Page) {
+  await page.addInitScript(() => {
+    PublicKeyCredential.isConditionalMediationAvailable = () => Promise.resolve(false);
+  });
   const devtools = await page.context().newCDPSession(page);
   await devtools.send("WebAuthn.enable");
   await devtools.send("WebAuthn.addVirtualAuthenticator", {

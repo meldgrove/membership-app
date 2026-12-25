@@ -106,6 +106,9 @@ function AdminSignInPage() {
       else setError(t(isCancelled(failure) ? "cancelled" : "failed"));
       return;
     }
+    // Hand over once: the effect above would start it too when `me` changes, and a second
+    // handover breaks off the first, which has already used up its state.
+    started.current = true;
     // The passkey may belong to another account than before.
     await client.invalidateQueries({ queryKey: meQuery.queryKey });
     await handOver();

@@ -16,11 +16,17 @@ test("an admin creates a passkey, comes into the admin app and back in with the 
   await page.getByLabel("E-Mail-Adresse").fill(admin.email);
   await page.getByRole("button", { name: "Code senden" }).click();
   await page.getByLabel("Sechsstelliger Code").fill(await newestCode(admin.email));
+  let handovers = 0;
+  page.on("request", (request) => {
+    if (request.url().endsWith("/admin-handoff")) handovers += 1;
+  });
   await page.getByRole("button", { name: "Passkey anlegen und weiter" }).click();
 
   // Back in the admin app, on the page that was asked for.
   await expect(page).toHaveURL(`${ADMIN_URL}/organizations`);
   await expect(page.getByRole("heading", { name: "Organisationen", level: 1 })).toBeVisible();
+  // A second one would break off the first.
+  expect(handovers).toBe(1);
 
   // The two apps have sessions of their own: sign out of both.
   await page.getByRole("button", { name: /Robin Muster/ }).click();
