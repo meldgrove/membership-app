@@ -1,0 +1,101 @@
+# Production on a Linux server with Docker Compose: PostgreSQL, a one-off
+# migration, the two web apps (`web`) and the worker (`worker`, sends emails
+# and runs the scheduled jobs). The image is built from this checkout. Settings
+# live in .env next to this file (docs/deployment.md):
+#
+#   docker compose up -d --build
+#
+# `web` listens on 127.0.0.1:3000 (PORT in .env changes it), for a reverse
+# proxy on the same server that terminates HTTPS for both host names.
+
+x-app: &app
+  image: membership-app
+  build: .
+  # Every variable in .env reaches the containers (docs/configuration.md); the
+  # required ones are checked here, so a missing value stops the start.
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    NODE_ENV: production
+    # PORT in .env is the port on the server, not in the container.
+    PORT: 3000
+    DATABASE_URL: postgres://membership:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/membership
+    APP_URL: ${APP_URL:?Set APP_URL}
+    ADMIN_URL: ${ADMIN_URL:?Set ADMIN_URL}
+    AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET}
+    SMTP_URL: ${SMTP_URL:?Set SMTP_URL}
+    MAIL_FROM: ${MAIL_FROM:?Set MAIL_FROM}
+    # One reverse proxy in front of the app sets X-Forwarded-For.
+    TRUST_PROXY: ${TRUST_PROXY:-1}
+
+services:
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: membership
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_DB: membership
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U membership -d membership"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    <<: *app
+    command: ["migrate"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    <<: *app
+    command: ["web"]
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      # Only on the server itself, for the reverse proxy.
+      - "127.0.0.1:${PORT:-3000}:3000"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/-/readyz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+      start_interval: 2s
+
+  worker:
+    <<: *app
+    command: ["worker"]
+    restart: unless-stopped
+    # Lets an email that is being sent finish.
+    stop_grace_period: 1m
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      # The worker touches the file every few seconds while it runs.
+      test:
+        - CMD
+        - node
+        - -e
+        - "const s = require('node:fs').statSync('/tmp/worker-heartbeat', { throwIfNoEntry: false }); process.exit(s && Date.now() - s.mtimeMs < 60000 ? 0 : 1)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+
+volumes:
+  postgres:

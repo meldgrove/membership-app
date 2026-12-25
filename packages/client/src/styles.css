@@ -1,0 +1,15 @@
+/* The Meldgrove theme, and the chart colors of this app. Checked for color
+   blindness and contrast on both surfaces: change them only as a set. */
+@import "@meldgrove/ui/styles.css";
+@source "./**/*.{ts,tsx}";
+
+:root {
+  --series-now: #008365;
+  --series-before: #6d5bd0;
+  --series-peers: #cd4b0c;
+}
+.dark {
+  --series-now: #1fa583;
+  --series-before: #8c7ae6;
+  --series-peers: #e0692e;
+}
