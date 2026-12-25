@@ -1,10 +1,11 @@
 import { sql } from "drizzle-orm";
 import type { AdminDashboard, Analytics, Kpi } from "@membership/shared/api/admin";
-import { MIN_RESPONDENTS, peerAverage, scoresOf, type RoundResults } from "@membership/shared/scoring";
+import { peerAverage, scoresOf, type RoundResults } from "@membership/shared/scoring";
 import { config } from "../config";
 import { addDays, addMonths, today } from "../core/dates";
 import type { DbOrTx } from "../db/client";
 import { isActive } from "./organizations";
+import { answeredIn } from "./rounds";
 
 /*
  * Numbers for admins. People who left are gone from the database, so past
@@ -93,40 +94,37 @@ export async function openRounds(db: DbOrTx): Promise<AdminDashboard["openRounds
     name: string;
     number: number;
     due_on: string;
-    respondents: number;
-    invited: number;
+    answered: number;
+    total: number;
   }>(sql`
     select o.id, o.name, r.number, r.due_on::text,
-      (select count(*) from submissions s where s.round_id = r.id and s.submitted_at is not null) as respondents,
-      (select count(*) from users u where u.organization_id = o.id) as invited
+      ${answeredIn(sql`r.id`)} as answered, jsonb_array_length(r.statements) as total
     from rounds r join organizations o on o.id = r.organization_id
     where r.closed_at is null
     order by r.due_on, lower(o.name)`);
-  return rows.map(({ id, name, number, due_on, respondents, invited }) => ({
+  return rows.map(({ id, name, number, due_on, answered, total }) => ({
     organization: { id, name },
     number,
     dueOn: due_on,
-    respondents,
-    invited,
+    answered,
+    total,
   }));
 }
 
 async function monthly(db: DbOrTx, months: Month[]): Promise<Analytics["months"]> {
   const [totals, { rows }] = await Promise.all([
     growth(db, months),
-    db.execute<{ active: number; started: number; finished: number; participation: number | null }>(sql`
+    db.execute<{ active: number; started: number; finished: number }>(sql`
       select
         (select count(distinct a.user_id) from activity_days a join users u on u.id = a.user_id
           where u.organization_id is not null and a.day between m.first and m.last) as active,
         (select count(*) from runs r where r.started_on between m.first and m.last) as started,
-        (select count(*) from runs r where ${dayIn("r.finished_at")} between m.first and m.last) as finished,
-        (select sum((r.results->>'respondents')::int)::float8 / nullif(sum(r.invited), 0) from rounds r
-          where ${dayIn("r.closed_at")} between m.first and m.last) as participation
+        (select count(*) from runs r where ${dayIn("r.finished_at")} between m.first and m.last) as finished
       from ${monthTable(months)} order by m.first`),
   ]);
   return totals.map((total, index) => {
-    const { active, started, finished, participation } = rows[index]!;
-    return { ...total, active, experimentsStarted: started, experimentsFinished: finished, participation };
+    const { active, started, finished } = rows[index]!;
+    return { ...total, active, experimentsStarted: started, experimentsFinished: finished };
   });
 }
 
@@ -171,13 +169,12 @@ const outcomes = (db: DbOrTx) =>
     from runs`,
   );
 
-/** The newest results of every active organization that enough people answered. */
+/** The newest results of every active organization. */
 async function averageScores(db: DbOrTx): Promise<Analytics["scores"]> {
   const { rows } = await db.execute<{ results: RoundResults }>(sql`
     select distinct on (r.organization_id) r.results
     from rounds r join organizations o on o.id = r.organization_id
-    where r.closed_at is not null and (r.results->>'respondents')::int >= ${MIN_RESPONDENTS}
-      and ${isActive(today())}
+    where r.closed_at is not null and ${isActive(today())}
     order by r.organization_id, r.number desc`);
   return peerAverage(rows.map((row) => scoresOf(row.results)));
 }

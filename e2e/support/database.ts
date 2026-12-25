@@ -48,11 +48,8 @@ export async function addOrganization(): Promise<{ id: string; name: string }> {
   return { id: rows[0]!.id, name };
 }
 
-/** An open round. Everyone in `submitted` answered every statement with the given value. */
-export async function addOpenRound(
-  organizationId: string,
-  submitted: { person: TestPerson; value: number }[] = [],
-): Promise<Statement[]> {
+/** An open round. With a value, every statement is answered with it, but nothing is sent. */
+export async function addOpenRound(organizationId: string, value?: number): Promise<Statement[]> {
   const { rows: statements } = await pool.query<Statement>(
     "select id, dimension, text from statements where active order by dimension, position",
   );
@@ -60,16 +57,11 @@ export async function addOpenRound(
     "insert into rounds (organization_id, number, statements, due_on) values ($1, 1, $2, $3) returning id",
     [organizationId, JSON.stringify(statements), daysFromNow(14)],
   );
-  for (const { person, value } of submitted) {
-    const submission = await pool.query<{ id: string }>(
-      "insert into submissions (round_id, user_id, submitted_at) values ($1, $2, now()) returning id",
-      [rows[0]!.id, person.id],
-    );
+  if (value !== undefined)
     await pool.query(
-      "insert into answers (submission_id, statement_id, value) select $1, unnest($2::uuid[]), $3",
-      [submission.rows[0]!.id, statements.map((statement) => statement.id), value],
+      "insert into answers (round_id, statement_id, value) select $1, unnest($2::uuid[]), $3",
+      [rows[0]!.id, statements.map((statement) => statement.id), value],
     );
-  }
   return statements;
 }
 

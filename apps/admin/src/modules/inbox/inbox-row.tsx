@@ -10,7 +10,6 @@ import {
   RotateCcw,
   UserPlus,
   UserRound,
-  UsersRound,
   type LucideIcon,
 } from "lucide-react";
 import { de, enGB } from "react-day-picker/locale";
@@ -42,7 +41,6 @@ import { inboxText, inboxTypeMessages } from "./text";
 const ICONS: Record<InboxType, LucideIcon> = {
   message: MessageSquare,
   invitation_unanswered: UserPlus,
-  low_participation: UsersRound,
   experiment_stuck: FlaskConical,
   membership_ending: CalendarClock,
   email_failed: MailWarning,

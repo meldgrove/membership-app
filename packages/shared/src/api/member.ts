@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Dimension, Locale, LocalizedText } from "../dimensions";
 import { MEMBER_ROLES, type AdminRole, type MemberRole } from "../roles";
-import type { DimensionResult, DimensionScores, StatementResult } from "../scoring";
+import type { Answer, DimensionResult, DimensionScores } from "../scoring";
 import { MAX_FOCUS } from "../scoring";
 import { dimensionSchema, emailSchema, idSchema, localeSchema, nullableText } from "./common";
 
@@ -58,43 +58,38 @@ export type RoundSummary = {
   number: number;
   status: "open" | "closed";
   openedAt: string;
-  /** The last day to answer. */
+  /** The day to answer by. The round stays open after it, until a lead submits the answers. */
   dueOn: string;
   closedAt: string | null;
-  /** People who submitted, and people who were asked. */
-  respondents: number;
-  invited: number;
-  /** Whether the signed-in person submitted. */
-  mine: "none" | "draft" | "submitted";
+  /** Statements answered so far, of all. */
+  answered: number;
+  total: number;
 };
 // GET /rounds: newest first
 export type RoundList = {
   rounds: RoundSummary[];
-  /** When the next round opens by itself; null while one is open, before the first and with too few people. */
+  /** When the next round opens by itself; null while one is open and before the first. */
   nextRoundOn: string | null;
-  /** Everyone in the organization, invited people included. A round needs MIN_RESPONDENTS. */
+  /** Everyone in the organization, invited people included. */
   people: number;
 };
-// POST /rounds (lead): opens a round, answers RoundSummary; 409 "round_open" while one is open,
-// "too_few_people" below MIN_RESPONDENTS people
-// POST /rounds/:id/close (lead): closes it early; 409 "too_few_answers" below MIN_RESPONDENTS
+// POST /rounds (lead): opens a round, answers RoundSummary; 409 "round_open" while one is open
 
 export type Statement = { id: string; dimension: Dimension; text: LocalizedText };
-// GET /rounds/:id/questionnaire (my own answers only)
+// GET /rounds/:id/questionnaire: the organization's shared answers, for everyone in it
 export type Questionnaire = {
   round: RoundSummary;
   statements: Statement[];
-  /** By statement id: 1 to 5, or null for "don't know". Statements not answered yet are missing. */
-  answers: Record<string, number | null>;
-  submittedAt: string | null;
+  /** By statement id. Statements not answered yet are missing. */
+  answers: Record<string, Answer>;
 };
-// PUT /rounds/:id/answers: saves one answer; 409 "round_closed" or "already_submitted"
+// PUT /rounds/:id/answers (lead): saves one answer, the last one wins; 409 "round_closed"
 export const saveAnswerSchema = z.object({
   statementId: idSchema,
-  value: z.number().int().min(1).max(5).nullable(),
+  value: z.union([z.number().int().min(1).max(5), z.null(), z.literal("not_applicable")]),
 });
 export type SavedAnswer = { answered: number; savedAt: string };
-// POST /rounds/:id/submit: 422 when statements are missing. Closes the round once everyone submitted, at least MIN_RESPONDENTS.
+// POST /rounds/:id/submit (lead): closes the round with its results; 422 when statements are missing, 409 "round_closed"
 export type SubmitResult = { round: RoundSummary };
 
 // ---- Results
@@ -103,8 +98,6 @@ export type ClosedRound = {
   id: string;
   number: number;
   closedAt: string;
-  respondents: number;
-  invited: number;
   scores: DimensionScores;
 };
 // GET /results
@@ -113,8 +106,6 @@ export type Results = {
   rounds: ClosedRound[];
   /** The average of other organizations; null values below MIN_PEERS. */
   peers: DimensionScores;
-  /** What I answered in the newest closed round; null if I did not take part. */
-  mine: DimensionScores | null;
   /** The dimensions the organization wants to improve until the next round. */
   focus: Dimension[];
 };
@@ -124,18 +115,13 @@ export type DimensionDetail = {
   round: ClosedRound;
   result: DimensionResult;
   peers: number | null;
-  mine: number | null;
   history: { number: number; closedAt: string; score: number | null }[];
   statements: {
     id: string;
     text: LocalizedText;
-    /** Null below MIN_RESPONDENTS respondents. */
-    result: StatementResult | null;
-    /** The same statement in the round before. */
-    previous: number | null;
-    disagreement: boolean;
-    /** My own answer; undefined when I did not take part. */
-    mine?: number | null;
+    answer: Answer;
+    /** The answer in the round before; missing when it was not asked then. */
+    previous?: Answer;
   }[];
   suggestions: ExperimentCard[];
 };
@@ -167,7 +153,7 @@ export type ExperimentCard = {
   summary: LocalizedText;
   effort: Effort;
   weeks: number;
-  /** How it went in all organizations; null until MIN_RESPONDENTS organizations finished it. */
+  /** How it went in all organizations; null until MIN_OUTCOMES organizations finished it. */
   outcomes: Record<RunOutcome, number> | null;
   /** My organization's newest run, if any. */
   run: { id: string; status: RunStatus; outcome: RunOutcome | null } | null;
@@ -252,8 +238,6 @@ export type TeamMember = {
   /** "invited" until the first sign-in. */
   status: "invited" | "active";
   invitedAt: string;
-  /** Whether they submitted the open round; null without one. */
-  answered: boolean | null;
 };
 // GET /team
 export type Team = { members: TeamMember[]; seats: number };
@@ -262,7 +246,7 @@ export const inviteSchema = z.object({ emails: z.array(emailSchema).min(1).max(5
 // POST /team/:id/resend (lead): answers Team
 // PATCH /team/:id (lead): answers Team; 409 "last_lead" when the organization would have no lead
 export const updateTeamMemberSchema = z.object({ role: z.enum(MEMBER_ROLES) });
-// DELETE /team/:id (lead): deletes the account and its answers; closed results stay. Answers Team
+// DELETE /team/:id (lead): deletes the account; the organization's answers and results stay. Answers Team
 
 // ---- Messages to Meldgrove
 
@@ -298,10 +282,8 @@ export const newMessageSchema = z.object({ body: z.string().trim().min(1).max(50
 // ---- Start page
 
 export const TASK_TYPES = [
-  "invite_colleagues",
   "start_round",
   "answer",
-  "remind_colleagues",
   "choose_focus",
   "start_experiment",
   "check_in",
@@ -319,7 +301,7 @@ export type Task = {
   overdue: boolean;
   /** What the task is about, e.g. an experiment's title. */
   subject: LocalizedText | null;
-  /** answer: statements answered so far of all; remind_colleagues: submitted of invited. */
+  /** answer: statements answered so far of all. */
   progress: { done: number; of: number } | null;
 };
 // GET /home
@@ -329,6 +311,4 @@ export type Home = {
   nextRoundOn: string | null;
   results: Results;
   runs: Run[];
-  /** People in the organization, including invited ones. */
-  people: number;
 };

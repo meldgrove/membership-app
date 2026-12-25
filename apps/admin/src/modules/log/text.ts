@@ -48,10 +48,6 @@ export const LOG_TEXTS: Record<LogAction, LocalizedText> = {
     de: "{who} hat den Fokus geändert: {what}",
     en: "{who} changed the focus: {what}",
   },
-  "answers.submitted": {
-    de: "{who} hat an Runde {what} teilgenommen",
-    en: "{who} took part in round {what}",
-  },
   "experiment.started": {
     de: "{who} hat das Experiment „{what}“ gestartet",
     en: "{who} started the experiment “{what}”",
@@ -155,8 +151,7 @@ function subjectText({ action, subject, organization }: LogEntry, locale: Locale
           .map((key) => DIMENSION_LABELS[key as Dimension]?.[locale] ?? key)
           .join(", ")
       : NO_FOCUS[locale];
-  if (action === "round.opened" || action === "round.closed" || action === "answers.submitted")
-    return subject?.replace(/^#/, "") || "–";
+  if (action === "round.opened" || action === "round.closed") return subject?.replace(/^#/, "") || "–";
   return subject || organization?.name || "–";
 }
 

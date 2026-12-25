@@ -4,12 +4,12 @@ import { addDays, today } from "../../core/dates";
 import { getDb } from "../../db/client";
 import {
   activityDays,
+  answers,
   auditLog,
   emails,
   organizations,
   rounds,
   sessions,
-  submissions,
   users,
 } from "../../db/schema";
 import { admin, createOrganization, createUser, memberCookie, resetDatabase } from "../../test/helpers";
@@ -47,7 +47,7 @@ describe("creating an organization", () => {
       round: null,
       rounds: [],
       runs: [],
-      people: [{ email: "lea@example.org", role: "lead", status: "invited", answered: null }],
+      people: [{ email: "lea@example.org", role: "lead", status: "invited" }],
     });
     const [email] = await getDb().select().from(emails);
     expect(email).toMatchObject({ kind: "invitation", recipient: "lea@example.org" });
@@ -110,13 +110,13 @@ describe("deleting an organization", () => {
     const both = await createUser({ organizationId: organization.id, role: "lead", adminRole: "admin" });
     await memberCookie(both.id);
     await getDb().insert(activityDays).values({ userId: both.id, day: today() });
-    await openRound(organization.id, [person.id, both.id]);
+    await openRound(organization.id, 2);
     const deleted = await api("DELETE", `/organizations/${organization.id}`, { confirmName: "Example" });
     expect(deleted.status).toBe(200);
     expect(await getDb().select().from(users).where(eq(users.id, person.id))).toEqual([]);
     const [kept] = await getDb().select().from(users).where(eq(users.id, both.id));
     expect(kept).toMatchObject({ organizationId: null, role: "member", adminRole: "admin" });
-    for (const table of [rounds, submissions, sessions, activityDays])
+    for (const table of [rounds, answers, sessions, activityDays])
       expect(await getDb().$count(table)).toBe(0);
     const { body } = await api("GET", "/log");
     expect(body.items[0]).toMatchObject({
@@ -141,8 +141,8 @@ it("lists organizations by state and text", async () => {
       { userId: person.id, day: "2026-01-01" },
       { userId: person.id, day: "2026-02-01" },
     ]);
-  await closedRound(paused.id, 4, { number: 1 });
-  await openRound(paused.id, [person.id], 3, 2);
+  await closedRound(paused.id);
+  await openRound(paused.id, 1, 3, 2);
   const names = async (query: string) => {
     const { body } = await api("GET", `/organizations?${query}`);
     return { total: body.total, names: body.items.map((row: { name: string }) => row.name) };
@@ -158,7 +158,7 @@ it("lists organizations by state and text", async () => {
     members: 2,
     invited: 1,
     lastActiveOn: "2026-02-01",
-    round: { number: 2, status: "open", respondents: 1, invited: 2 },
+    round: { number: 2, status: "open", answered: 1, total: 14 },
   });
   expect(await names("state=active")).toEqual({ total: 1, names: ["b 100% active"] });
   expect(await names("state=paused")).toEqual({ total: 1, names: ["A paused"] });
@@ -178,38 +178,28 @@ it("shows runs with the last note and the learning", async () => {
 });
 
 describe("members", () => {
-  it("lists who answered, never what", async () => {
+  it("lists members of every organization", async () => {
     const organization = await createOrganization();
-    const [ada, ben] = [
-      await createUser({ organizationId: organization.id, name: "Ada", role: "lead" }),
-      await createUser({ organizationId: organization.id, name: "ben" }),
-    ];
+    const ada = await createUser({ organizationId: organization.id, name: "Ada", role: "lead" });
+    await createUser({ organizationId: organization.id, name: "ben" });
     await createUser({ organizationId: organization.id, name: "", email: "c@example.org", joinedAt: null });
-    await openRound(organization.id, [ben.id]);
     await getDb().insert(activityDays).values({ userId: ada.id, day: "2026-03-01" });
     const { body } = await api("GET", "/members");
     expect(body.total).toBe(3);
     expect(body.items).toMatchObject([
-      { name: "Ada", status: "active", answered: false, lastActiveOn: "2026-03-01" },
-      { name: "ben", answered: true, lastActiveOn: null },
-      { name: "", status: "invited", answered: false },
+      { name: "Ada", status: "active", lastActiveOn: "2026-03-01" },
+      { name: "ben", lastActiveOn: null },
+      { name: "", status: "invited" },
     ]);
     expect((await api("GET", "/members?status=invited&role=member")).body.total).toBe(1);
     expect((await api("GET", "/members?q=BEN")).body.items).toHaveLength(1);
   });
 
-  it("keeps a lead, closes a round nobody else is missing from, and keeps admins", async () => {
+  it("keeps a lead, the answers of an open round, and admins", async () => {
     const organization = await createOrganization();
     const lead = await createUser({ organizationId: organization.id, role: "lead" });
-    const others = [
-      await createUser({ organizationId: organization.id }),
-      await createUser({ organizationId: organization.id }),
-    ];
     const both = await createUser({ organizationId: organization.id, adminRole: "admin" });
-    await openRound(
-      organization.id,
-      [lead, ...others].map(({ id }) => id),
-    );
+    await openRound(organization.id, 3);
     expect((await api("DELETE", `/members/${lead.id}`)).body.error.code).toBe("last_lead");
     expect((await api("PATCH", `/members/${lead.id}`, { role: "member" })).body.error.code).toBe("last_lead");
     expect((await api("PATCH", `/members/${both.id}`, { name: "Kim" })).body.name).toBe("Kim");
@@ -217,7 +207,7 @@ describe("members", () => {
     const run = await createRun(organization.id, { ownerId: both.id });
     expect((await api("DELETE", `/members/${both.id}`)).status).toBe(200);
     const { body } = await api("GET", `/organizations/${organization.id}`);
-    expect(body.rounds[0]).toMatchObject({ status: "closed", respondents: 3 });
+    expect(body.rounds[0]).toMatchObject({ status: "open", answered: 3 });
     expect(body.runs).toMatchObject([{ id: run.id, owner: null }]);
     const [kept] = await getDb().select().from(users).where(eq(users.id, both.id));
     expect(kept).toMatchObject({ organizationId: null, adminRole: "admin" });

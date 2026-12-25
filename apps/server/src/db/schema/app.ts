@@ -58,12 +58,11 @@ export const rounds = pgTable(
     number: integer("number").notNull(),
     statements: jsonb("statements").$type<Statement[]>().notNull(),
     openedAt: at("opened_at").notNull().defaultNow(),
+    /** The day to answer by. A round stays open after it. */
     dueOn: date("due_on").notNull(),
     remindedAt: at("reminded_at"),
     closedAt: at("closed_at"),
-    /** People asked, fixed when the round closes. */
-    invited: integer("invited"),
-    /** Fixed when the round closes, so results outlive the people who gave them. */
+    /** Fixed when the round closes. */
     results: jsonb("results").$type<RoundResults>(),
   },
   (table) => [
@@ -75,38 +74,24 @@ export const rounds = pgTable(
   ],
 );
 
-export const submissions = pgTable(
-  "submissions",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    roundId: uuid("round_id")
-      .notNull()
-      .references(() => rounds.id, { onDelete: "cascade" }),
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
-    submittedAt: at("submitted_at"),
-    createdAt: at("created_at").notNull().defaultNow(),
-  },
-  (table) => [uniqueIndex("idx_submissions_person").on(table.roundId, table.userId)],
-);
-
-/** One person's answers. Only that person ever reads them; the admin API never touches this table. */
+/** An organization's answers to a round. Admins never see them; services/rounds.ts is the only reader. */
 export const answers = pgTable(
   "answers",
   {
-    submissionId: uuid("submission_id")
+    roundId: uuid("round_id")
       .notNull()
-      .references(() => submissions.id, { onDelete: "cascade" }),
+      .references(() => rounds.id, { onDelete: "cascade" }),
     /** A statement of the round's copy. */
     statementId: uuid("statement_id").notNull(),
-    /** 1 to 5; null: don't know. */
+    /** 1 to 5; null: don't know, or it does not apply. */
     value: smallint("value"),
+    applies: boolean("applies").notNull().default(true),
     updatedAt: at("updated_at").notNull().defaultNow(),
   },
   (table) => [
-    primaryKey({ columns: [table.submissionId, table.statementId] }),
+    primaryKey({ columns: [table.roundId, table.statementId] }),
     check("answers_value", sql`${table.value} between 1 and 5`),
+    check("answers_applies", sql`${table.applies} or ${table.value} is null`),
   ],
 );
 
@@ -214,7 +199,7 @@ export const inboxItems = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     type: text("type").$type<InboxType>().notNull(),
-    /** One item per occurrence, e.g. `low_participation:<round id>`. */
+    /** One item per occurrence, e.g. `message:<message id>`. */
     key: text("key").notNull().unique(),
     status: text("status").$type<InboxStatus>().notNull().default("open"),
     organizationId: uuid("organization_id").references(() => organizations.id, { onDelete: "cascade" }),

@@ -1,12 +1,12 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { DIMENSIONS, type Dimension } from "@membership/shared/dimensions";
-import { computeResults, type ScoredAnswer } from "@membership/shared/scoring";
+import { computeResults, type Answer } from "@membership/shared/scoring";
 import type { Statement } from "@membership/shared/api/member";
 import { DEFAULT_EXPERIMENTS } from "../../content/experiments";
 import { addDays, today } from "../../core/dates";
 import { getDb } from "../../db/client";
-import { answers, auditLog, experiments, organizations, rounds, runs, submissions } from "../../db/schema";
+import { answers, auditLog, experiments, organizations, rounds, runs } from "../../db/schema";
 import {
   createOrganization,
   createStatements,
@@ -28,16 +28,9 @@ async function lead(values: Parameters<typeof createOrganization>[0] = {}) {
   return { organization, user, cookie: await memberCookie(user.id) };
 }
 
-/** A closed round in which everyone gave these values to every statement; the first ones belong to `people`. */
-async function closedRound(
-  organizationId: string,
-  number: number,
-  values: (number | null)[],
-  people: string[] = [],
-) {
-  const all: ScoredAnswer[] = values.flatMap((value) =>
-    statements.map(({ id, dimension }) => ({ statementId: id, dimension, value })),
-  );
+/** A closed round with one answer for every statement, or the answers in turn. */
+async function closedRound(organizationId: string, number: number, ...given: Answer[]) {
+  const answered = statements.map((one, index) => ({ ...one, value: given[index % given.length]! }));
   const [round] = await getDb()
     .insert(rounds)
     .values({
@@ -46,98 +39,76 @@ async function closedRound(
       statements,
       dueOn: today(),
       closedAt: new Date(),
-      invited: values.length + 1,
-      results: computeResults(all, values.length),
+      results: computeResults(answered),
     })
     .returning();
-  for (const [index, userId] of people.entries()) {
-    const [submission] = await getDb()
-      .insert(submissions)
-      .values({ roundId: round!.id, userId, submittedAt: new Date() })
-      .returning();
-    await getDb()
-      .insert(answers)
-      .values(
-        statements.map(({ id }) => ({
-          submissionId: submission!.id,
-          statementId: id,
-          value: values[index]!,
-        })),
-      );
-  }
+  await getDb()
+    .insert(answers)
+    .values(
+      answered.map(({ id, value }) => ({
+        roundId: round!.id,
+        statementId: id,
+        value: value === "not_applicable" ? null : value,
+        applies: value !== "not_applicable",
+      })),
+    );
   return round!;
 }
 const all = (value: number | null) => Object.fromEntries(DIMENSIONS.map((dimension) => [dimension, value]));
+const firstRound = async () => (await getDb().select().from(rounds).where(eq(rounds.number, 1)))[0]!;
 const get = (cookie: string, path: string) => member("GET", `/api/v1${path}`, { cookie });
 
 describe("results", () => {
   it("show nothing of an open round", async () => {
-    const { organization, user, cookie } = await lead();
+    const { organization, cookie } = await lead();
     const [round] = await getDb()
       .insert(rounds)
       .values({ organizationId: organization.id, number: 1, statements, dueOn: today() })
       .returning();
     await getDb()
-      .insert(submissions)
-      .values({ roundId: round!.id, userId: user.id, submittedAt: new Date() });
-    expect((await get(cookie, "/results")).body).toEqual({
-      rounds: [],
-      peers: all(null),
-      mine: null,
-      focus: [],
-    });
+      .insert(answers)
+      .values(statements.map(({ id }) => ({ roundId: round!.id, statementId: id, value: 5 })));
+    expect((await get(cookie, "/results")).body).toEqual({ rounds: [], peers: all(null), focus: [] });
     expect((await get(cookie, `/results/dimensions/people?round=${round!.id}`)).status).toBe(404);
     expect((await get(cookie, "/results/report.pdf")).status).toBe(404);
   });
 
-  it("hold only my own answers, and shared scores", async () => {
-    const { organization, user, cookie } = await lead();
-    const other = await createUser({ organizationId: organization.id });
-    const absent = await createUser({ organizationId: organization.id });
-    await closedRound(organization.id, 1, [3, 3, 3]);
-    const round = await closedRound(organization.id, 2, [1, 5, 5], [user.id, other.id]);
-    const { body } = await get(cookie, "/results");
-    expect(body.rounds.map((one: { number: number }) => one.number)).toEqual([1, 2]);
-    expect(body.rounds[1]).toMatchObject({ respondents: 3, invited: 4 });
-    expect(body.rounds[1].scores.people).toBeCloseTo(11 / 3);
-    expect(body.mine).toEqual(all(1));
-    expect((await get(await memberCookie(absent.id), "/results")).body.mine).toBeNull();
-
-    const detail = (await get(cookie, "/results/dimensions/people")).body;
-    expect(detail).toMatchObject({
-      round: { id: round.id },
-      mine: 1,
-      peers: null,
-      history: [{ score: 3 }, {}],
-    });
-    expect(detail.statements).toHaveLength(2);
-    expect(detail.statements[0]).toMatchObject({
-      result: { distribution: [1, 0, 0, 0, 2], unsure: 0 },
-      previous: 3,
-      disagreement: true,
-      mine: 1,
-    });
-    const theirs = (await get(await memberCookie(absent.id), "/results/dimensions/people")).body;
-    expect(theirs.mine).toBeNull();
-    expect(theirs.statements[0]).not.toHaveProperty("mine");
-  });
-
-  it("show nothing should a round ever have fewer than three respondents", async () => {
+  it("show scores and answers to everyone in the organization", async () => {
     const { organization, cookie } = await lead();
-    await closedRound(organization.id, 1, [1, 5]);
-    const { statements: list, result } = (await get(cookie, "/results/dimensions/people")).body;
-    expect(result).toEqual({ score: null, answers: 0, unsure: 0 });
-    expect(list[0]).toMatchObject({ result: null, previous: null, disagreement: false });
+    const colleague = await memberCookie((await createUser({ organizationId: organization.id })).id);
+    await closedRound(organization.id, 1, 3);
+    // Every area has two statements: one gets a 2, the other does not apply.
+    const round = await closedRound(organization.id, 2, 2, "not_applicable");
+    for (const who of [cookie, colleague]) {
+      const { body } = await get(who, "/results");
+      expect(body.rounds).toMatchObject([
+        { number: 1, scores: all(3) },
+        { number: 2, scores: all(2) },
+      ]);
+      const detail = (await get(who, "/results/dimensions/people")).body;
+      expect(detail).toMatchObject({
+        round: { id: round.id },
+        result: { score: 2, answers: 1, unsure: 0, notApplicable: 1 },
+        peers: null,
+        history: [{ score: 3 }, { score: 2 }],
+      });
+      expect(detail.statements).toMatchObject([
+        { answer: 2, previous: 3 },
+        { answer: "not_applicable", previous: 3 },
+      ]);
+    }
+    const first = (await get(cookie, `/results/dimensions/people?round=${(await firstRound()).id}`)).body;
+    expect(first.statements[0]).not.toHaveProperty("previous");
   });
 
   it("compare with five other active organizations, never with fewer", async () => {
     const { organization, cookie } = await lead();
-    await closedRound(organization.id, 1, [1, 1, 1]);
+    await closedRound(organization.id, 1, 1);
     const others = [];
     for (let index = 0; index < 5; index++) {
       const peer = await createOrganization();
-      await closedRound(peer.id, 1, [1, 1, 1]);
-      await closedRound(peer.id, 2, Array<number>(3).fill(index + 1));
+      await closedRound(peer.id, 1, 1);
+      await closedRound(peer.id, 2, index + 1);
       others.push(peer);
     }
     expect((await get(cookie, "/results")).body.peers).toEqual(all(3));
@@ -149,8 +120,8 @@ describe("results", () => {
   it("stay inside the organization", async () => {
     const mine = await lead();
     const theirs = await lead();
-    const round = await closedRound(theirs.organization.id, 1, [2, 2, 2]);
-    await closedRound(mine.organization.id, 1, [4, 4, 4]);
+    const round = await closedRound(theirs.organization.id, 1, 2);
+    await closedRound(mine.organization.id, 1, 4);
     expect((await get(mine.cookie, `/results/dimensions/people?round=${round.id}`)).status).toBe(404);
     expect((await get(mine.cookie, "/results/dimensions/unknown")).status).toBe(404);
     expect((await get(mine.cookie, "/results")).body.rounds).toHaveLength(1);
@@ -177,7 +148,7 @@ it("lets only leads of active memberships choose the focus", async () => {
 describe("downloads", () => {
   it("export scores for a spreadsheet in both languages", async () => {
     const { organization, cookie } = await lead({ name: "=Größe; e. V." });
-    await closedRound(organization.id, 1, [2, 3, 2, 3, null]);
+    await closedRound(organization.id, 1, 2, 3);
     const de = await get(cookie, "/results/export.csv?locale=de");
     expect(de.headers.get("content-type")).toBe("text/csv; charset=utf-8");
     expect(de.headers.get("content-disposition")).toBe(
@@ -186,15 +157,15 @@ describe("downloads", () => {
     const lines = de.body.toString().split("\r\n");
     expect(lines[0].startsWith("\uFEFFOrganisation;Runde;")).toBe(true);
     expect(lines).toHaveLength(1 + 7 + 1);
-    expect(lines[1]).toBe(`"'=Größe; e. V.";1;${today()};5;6;Ausrichtung;2,50;8;2`);
+    expect(lines[1]).toBe(`"'=Größe; e. V.";1;${today()};Ausrichtung;2,50;2;0;0`);
     const en = await get(cookie, "/results/export.csv?locale=en");
-    expect(en.body.toString()).toContain(";Direction;2.50;8;2");
+    expect(en.body.toString()).toContain(";Direction;2.50;2;0;0");
     expect((await get(cookie, "/results/export.csv?locale=fr")).status).toBe(422);
   });
 
   it("make the report as a PDF", async () => {
     const { organization, cookie } = await lead({ name: "東京 🚀" });
-    await closedRound(organization.id, 1, [2, 3, 2, 3, null]);
+    await closedRound(organization.id, 1, 2, 3);
     const { status, headers, body } = await get(cookie, "/results/report.pdf?locale=en");
     expect([status, headers.get("content-type")]).toEqual([200, "application/pdf"]);
     expect(headers.get("content-disposition")).toBe('attachment; filename="AI-report-round-1.pdf"');
@@ -259,7 +230,7 @@ describe("experiments", () => {
         (id: string) => list.find((one) => one.id === id)!.dimension,
       );
     expect(await dimensionsOf()).toEqual(["direction", "execution", "governance"]);
-    await closedRound(organization.id, 1, [2, 2, 2]);
+    await closedRound(organization.id, 1, 2);
     const focus: Dimension[] = ["resilience"];
     await getDb().update(organizations).set({ focus }).where(eq(organizations.id, organization.id));
     expect(await dimensionsOf()).toEqual(["resilience", "resilience", "direction"]);
@@ -295,10 +266,9 @@ it("needs a sign-in and an organization everywhere", async () => {
 
 it("puts the start page together", async () => {
   const { organization, cookie } = await lead();
-  for (let count = 0; count < 2; count += 1) await createUser({ organizationId: organization.id });
-  await closedRound(organization.id, 1, [2, 2, 2]);
+  await closedRound(organization.id, 1, 2);
   const { body } = await get(cookie, "/home");
-  expect(body).toMatchObject({ openRound: null, people: 3, runs: [], results: { rounds: [{ number: 1 }] } });
+  expect(body).toMatchObject({ openRound: null, runs: [], results: { rounds: [{ number: 1 }] } });
   expect(body.nextRoundOn > addDays(today(), 80)).toBe(true);
   expect(body.tasks.map((task: { type: string }) => task.type)).toEqual([
     "choose_focus",

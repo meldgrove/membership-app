@@ -1,13 +1,6 @@
 import { and, asc, desc, eq, isNotNull, ne } from "drizzle-orm";
 import { DIMENSIONS, type Dimension } from "@membership/shared/dimensions";
-import {
-  DISAGREEMENT_SPREAD,
-  ownScores,
-  peerAverage,
-  scoresOf,
-  type DimensionScores,
-  type RoundResults,
-} from "@membership/shared/scoring";
+import { peerAverage, scoresOf, type DimensionScores, type RoundResults } from "@membership/shared/scoring";
 import type { ClosedRound, DimensionDetail, Results } from "@membership/shared/api/member";
 import { audit, type LogActor } from "../core/audit";
 import { organizationState } from "../core/organization";
@@ -15,7 +8,7 @@ import type { DbOrTx, Tx } from "../db/client";
 import { organizations, rounds } from "../db/schema";
 import { notFound } from "../http/errors";
 import { experimentCards, withoutState } from "./experiments";
-import { ownAnswers, type Round } from "./rounds";
+import { answersOf, type Round } from "./rounds";
 
 type Closed = Round & { results: RoundResults; closedAt: Date };
 
@@ -32,8 +25,6 @@ export const toClosedRound = (round: Closed): ClosedRound => ({
   id: round.id,
   number: round.number,
   closedAt: round.closedAt.toISOString(),
-  respondents: round.results.respondents,
-  invited: round.invited ?? round.results.respondents,
   scores: scoresOf(round.results),
 });
 
@@ -52,21 +43,6 @@ export async function peerScores(db: DbOrTx, organizationId: string): Promise<Di
   );
 }
 
-/** One person's own answers to a round; null when they did not take part. */
-async function ownResult(db: DbOrTx, round: Round, personId: string) {
-  const own = await ownAnswers(db, round.id, personId);
-  if (!own.submittedAt) return null;
-  const values = new Map(own.answers.map((answer) => [answer.statementId, answer.value]));
-  const scores = ownScores(
-    round.statements.map(({ id, dimension }) => ({
-      statementId: id,
-      dimension,
-      value: values.get(id) ?? null,
-    })),
-  );
-  return { values, scores };
-}
-
 export async function focusOf(db: DbOrTx, organizationId: string): Promise<Dimension[]> {
   const [row] = await db
     .select({ focus: organizations.focus })
@@ -75,17 +51,12 @@ export async function focusOf(db: DbOrTx, organizationId: string): Promise<Dimen
   return row?.focus ?? [];
 }
 
-export async function resultsFor(
-  db: DbOrTx,
-  person: { id: string; organizationId: string },
-): Promise<Results> {
-  const closed = await closedRounds(db, person.organizationId);
-  const newest = closed.at(-1);
+export async function resultsFor(db: DbOrTx, organizationId: string): Promise<Results> {
+  const closed = await closedRounds(db, organizationId);
   return {
     rounds: closed.map(toClosedRound),
-    peers: await peerScores(db, person.organizationId),
-    mine: newest ? ((await ownResult(db, newest, person.id))?.scores ?? null) : null,
-    focus: await focusOf(db, person.organizationId),
+    peers: await peerScores(db, organizationId),
+    focus: await focusOf(db, organizationId),
   };
 }
 
@@ -94,23 +65,23 @@ const MAX_SUGGESTIONS = 3;
 /** One dimension in a closed round, by default the newest. */
 export async function dimensionDetail(
   db: DbOrTx,
-  person: { id: string; organizationId: string },
+  organizationId: string,
   dimension: Dimension,
   roundId?: string,
 ): Promise<DimensionDetail> {
-  const closed = await closedRounds(db, person.organizationId);
+  const closed = await closedRounds(db, organizationId);
   const index = roundId ? closed.findIndex((round) => round.id === roundId) : closed.length - 1;
   const round = closed[index];
   if (!round) throw notFound();
   const before = closed[index - 1];
-  const own = await ownResult(db, round, person.id);
-  const cards = await experimentCards(db, person.organizationId);
+  const answers = await answersOf(db, round.id);
+  const previous = before && (await answersOf(db, before.id));
+  const cards = await experimentCards(db, organizationId);
   return {
     dimension,
     round: toClosedRound(round),
     result: round.results.dimensions[dimension],
-    peers: (await peerScores(db, person.organizationId))[dimension],
-    mine: own?.scores[dimension] ?? null,
+    peers: (await peerScores(db, organizationId))[dimension],
     history: closed.map((one) => ({
       number: one.number,
       closedAt: one.closedAt.toISOString(),
@@ -118,17 +89,12 @@ export async function dimensionDetail(
     })),
     statements: round.statements
       .filter((statement) => statement.dimension === dimension)
-      .map(({ id, text }) => {
-        const result = round.results.statements?.[id] ?? null;
-        return {
-          id,
-          text,
-          result,
-          previous: before?.results.statements?.[id]?.average ?? null,
-          disagreement: (result?.spread ?? 0) >= DISAGREEMENT_SPREAD,
-          ...(own ? { mine: own.values.get(id) ?? null } : {}),
-        };
-      }),
+      .map(({ id, text }) => ({
+        id,
+        text,
+        answer: answers.get(id) ?? null,
+        previous: previous?.get(id),
+      })),
     suggestions: cards
       .filter((card) => card.published && card.dimension === dimension && !card.run)
       .slice(0, MAX_SUGGESTIONS)

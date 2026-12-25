@@ -149,7 +149,7 @@ describe("statements", () => {
 
   it("never changes rounds, and keeps statements that a round asked", async () => {
     const organization = await createOrganization();
-    const round = await closedRound(organization.id, 3);
+    const round = await closedRound(organization.id);
     const { id, dimension } = round.statements[0]!;
     const { body } = await api("PUT", `/content/statements/${id}`, { ...input, dimension, active: false });
     expect(body.statements.find((row: Statement) => row.id === id)).toMatchObject({

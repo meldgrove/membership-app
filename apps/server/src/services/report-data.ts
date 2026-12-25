@@ -76,8 +76,8 @@ export function summarize({ round, before }: Pick<ReportData, "round" | "before"
   const [lowest, highest] = [ranked[0], ranked.at(-1)];
   if (!lowest || !highest)
     return de
-      ? "In dieser Runde gab es nicht genug Antworten, um Werte zu berechnen."
-      : "This round did not bring enough answers to calculate scores.";
+      ? "In dieser Runde gab es keine bewerteten Aussagen, also auch keine Werte."
+      : "No statement was rated in this round, so there are no scores.";
 
   const now = (dimension: Dimension) => score(round.scores[dimension]);
   const sentences = [

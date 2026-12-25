@@ -1,5 +1,4 @@
 import { DIMENSION_LABELS, DIMENSIONS } from "@membership/shared/dimensions";
-import { MIN_RESPONDENTS } from "@membership/shared/scoring";
 import type { AdminRound, OrganizationDetail } from "@membership/shared/api/admin";
 import { ScoreRadar, type ScoreSeries } from "@membership/client/charts";
 import { useFormatter } from "@membership/client/format";
@@ -42,16 +41,13 @@ export function RoundsSection({ organization }: { organization: OrganizationDeta
         ),
     },
     {
-      key: "participation",
-      header: t("participation"),
+      key: "answered",
+      header: t("answered"),
       narrow: "plain",
       cell: (round) => (
         <span className="flex items-center gap-3 tabular-nums">
-          <ShareBar part={round.respondents} whole={round.invited} className="w-20 shrink-0" />
-          {tc("of", { part: round.respondents, whole: round.invited })}
-          {round.status === "closed" && !round.scores ? (
-            <span className="text-muted-foreground">{t("tooFew")}</span>
-          ) : null}
+          <ShareBar part={round.answered} whole={round.total} className="w-20 shrink-0" />
+          {tc("of", { part: round.answered, whole: round.total })}
         </span>
       ),
     },
@@ -59,14 +55,7 @@ export function RoundsSection({ organization }: { organization: OrganizationDeta
   return (
     <Section title={t("rounds")} flush>
       {rounds.length > 0 ? (
-        <>
-          <DataTable label={t("rounds")} columns={columns} rows={rounds} rowKey={(round) => round.id} />
-          {rounds.some((round) => !round.scores) ? (
-            <p className="text-muted-foreground border-t px-4 py-3 text-xs">
-              {t("tooFewText", { count: MIN_RESPONDENTS })}
-            </p>
-          ) : null}
-        </>
+        <DataTable label={t("rounds")} columns={columns} rows={rounds} rowKey={(round) => round.id} />
       ) : (
         <SectionEmpty title={t("noRounds")}>{t("noRoundsText")}</SectionEmpty>
       )}
@@ -74,7 +63,7 @@ export function RoundsSection({ organization }: { organization: OrganizationDeta
   );
 }
 
-/** The scores of ended rounds with enough respondents: the newest as a chart, all of them as a table. */
+/** The scores of ended rounds, never the answers behind them: the newest as a chart, all of them as a table. */
 export function ScoresSection({ organization }: { organization: OrganizationDetail }) {
   const t = useT(messages);
   const localized = useLocalized();
@@ -84,11 +73,7 @@ export function ScoresSection({ organization }: { organization: OrganizationDeta
   if (!latest)
     return organization.rounds.length > 0 ? (
       <Section title={t("scores")} flush>
-        <SectionEmpty title={t("scoresNone")}>
-          {organization.rounds.every((round) => round.status === "open")
-            ? t("scoresOpen")
-            : t("tooFewText", { count: MIN_RESPONDENTS })}
-        </SectionEmpty>
+        <SectionEmpty title={t("scoresNone")}>{t("scoresOpen")}</SectionEmpty>
       </Section>
     ) : null;
 

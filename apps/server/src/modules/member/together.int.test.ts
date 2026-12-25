@@ -4,17 +4,7 @@ import type { MemberRole } from "@membership/shared/roles";
 import { DEFAULT_EXPERIMENTS } from "../../content/experiments";
 import { addDays, today } from "../../core/dates";
 import { getDb } from "../../db/client";
-import {
-  auditLog,
-  emails,
-  experiments,
-  organizations,
-  rounds,
-  runs,
-  submissions,
-  supportThreads,
-  users,
-} from "../../db/schema";
+import { auditLog, emails, experiments, organizations, runs, supportThreads, users } from "../../db/schema";
 import { remindCheckIns } from "../../services/run-jobs";
 import { addMessage } from "../../services/support";
 import { createOrganization, createUser, member, memberCookie, resetDatabase } from "../../test/helpers";
@@ -176,37 +166,13 @@ describe("runs", () => {
 });
 
 describe("the team", () => {
-  it("shows only leads who has submitted", async () => {
-    const { organization, lead, colleague } = await team();
+  it("lists everyone, the invited too", async () => {
+    const { organization, colleague } = await team();
     await person(organization.id, "member", { joinedAt: null, name: "" });
-    const list = async (cookie: string) => (await member("GET", "/api/v1/team", { cookie })).body;
-    const answered = (body: { members: { answered: boolean | null }[] }) =>
-      body.members.map((one) => one.answered);
-    expect(answered(await list(lead.cookie))).toEqual([null, null, null]);
-    const [round] = await getDb()
-      .insert(rounds)
-      .values({ organizationId: organization.id, number: 1, statements: [], dueOn: today() })
-      .returning();
-    await getDb()
-      .insert(submissions)
-      .values([
-        { roundId: round!.id, userId: colleague.id, submittedAt: new Date() },
-        { roundId: round!.id, userId: lead.id },
-      ]);
-    const body = await list(lead.cookie);
-    expect(body).toMatchObject({
+    expect((await member("GET", "/api/v1/team", { cookie: colleague.cookie })).body).toMatchObject({
       seats: 10,
       members: [{ name: "Colleague" }, { name: "Lead" }, { status: "invited" }],
     });
-    expect(answered(body)).toEqual([true, false, false]);
-    expect(answered(await list(colleague.cookie))).toEqual([null, null, null]);
-    // A lead who gives up the role stops seeing it at once.
-    await person(organization.id, "lead");
-    const demoted = await member("PATCH", `/api/v1/team/${lead.id}`, {
-      cookie: lead.cookie,
-      body: { role: "member" },
-    });
-    expect(answered(demoted.body)).toEqual([null, null, null, null]);
   });
 
   it("grows up to its seats", async () => {

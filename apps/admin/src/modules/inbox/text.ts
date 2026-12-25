@@ -7,7 +7,6 @@ export const inboxTypeMessages = defineMessages<Record<InboxType, string>>({
   de: {
     message: "Nachricht",
     invitation_unanswered: "Offene Einladung",
-    low_participation: "Wenig Beteiligung",
     experiment_stuck: "Experiment stockt",
     membership_ending: "Mitgliedschaft endet",
     email_failed: "E-Mail nicht zugestellt",
@@ -15,7 +14,6 @@ export const inboxTypeMessages = defineMessages<Record<InboxType, string>>({
   en: {
     message: "Message",
     invitation_unanswered: "Open invitation",
-    low_participation: "Low participation",
     experiment_stuck: "Experiment stuck",
     membership_ending: "Membership ending",
     email_failed: "Email not delivered",
@@ -31,10 +29,6 @@ const sentences = defineMessages({
     invitation: "{organization}: {person} hat die Einladung seit {count} Tagen nicht angenommen.",
     invitation_one: "{organization}: {person} hat die Einladung seit gestern nicht angenommen.",
     invitationTodo: "Schicke sie noch einmal, oder frage bei der Leitung nach.",
-    participation:
-      "{organization}: Runde {number} endet am {date}, und erst {respondents} von {invited} haben geantwortet.",
-    participationNone: "{organization}: Runde {number} endet am {date}, und noch hat niemand geantwortet.",
-    participationTodo: "Bitte die Leitung, das Team zu erinnern.",
     stuck: "{organization}: Das Experiment „{title}“ kommt nicht voran.",
     stuckTodo: "Frage {person}, was hilft.",
     stuckTodoNobody: "Frage die Leitung, was hilft.",
@@ -62,10 +56,6 @@ const sentences = defineMessages({
     invitation: "{organization}: {person} was invited {count} days ago and has not joined yet.",
     invitation_one: "{organization}: {person} was invited yesterday and has not joined yet.",
     invitationTodo: "Send the invitation again, or ask the lead.",
-    participation:
-      "{organization}: round {number} ends on {date}, and only {respondents} of {invited} have answered.",
-    participationNone: "{organization}: round {number} ends on {date}, and nobody has answered yet.",
-    participationTodo: "Ask the lead to remind the team.",
     stuck: "{organization}: the experiment “{title}” is stuck.",
     stuckTodo: "Ask {person} what would help.",
     stuckTodoNobody: "Ask the lead what would help.",
@@ -122,17 +112,6 @@ export function inboxText(
       return {
         what: t("invitation", { organization, person: person ?? t("someone"), count: text("days") }),
         todo: t("invitationTodo"),
-      };
-    case "low_participation":
-      return {
-        what: t(Number(item.data.respondents) > 0 ? "participation" : "participationNone", {
-          organization,
-          number: text("number"),
-          date: date("dueOn"),
-          respondents: text("respondents"),
-          invited: text("invited"),
-        }),
-        todo: t("participationTodo"),
       };
     case "experiment_stuck": {
       const reason = item.data.reason === "overdue" ? "overdue" : "stuck";

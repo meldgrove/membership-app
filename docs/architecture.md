@@ -3,9 +3,8 @@
 How the membership app works inside, and why.
 
 Organizations join a community to become AI-native step by step. Every few
-months, everyone in an organization answers the same short questionnaire (a
-**round**). The results show where the organization stands in seven areas. It
-picks what to improve, tries **experiments** and sees in the next round what
+months, each organization answers the same short questionnaire once (a
+**round**). The results show where it stands in seven areas. It picks what to improve, tries **experiments** and sees in the next round what
 changed.
 
 ## Parts
@@ -60,20 +59,18 @@ in with one, so access to the mailbox is not enough to take over the account.
 
 ## Who sees what
 
-| Who         | Sees                                                                                                                        |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------- |
-| A person    | Their own answers, always.                                                                                                  |
-| Members     | Results of their organization's closed rounds. The average of other organizations only when at least 5 others have a score. |
-| Leads       | The same, plus who has submitted. They invite people, open and close rounds and choose the focus.                           |
-| Admins      | Organizations, members, who took part, experiments and messages to the team. Scores only of closed rounds. Never answers.   |
-| Superadmins | The same, plus admins, settings and the log. Only they delete organizations.                                                |
+| Who         | Sees                                                                                                                                         |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Members     | The answers and results of their organization. The average of other organizations only when at least 5 others have a score.                  |
+| Leads       | The same. They answer and send the questionnaire, open rounds, invite people and choose the focus.                                           |
+| Admins      | Organizations, members, how many statements are answered, experiments and messages to the team. Scores only of closed rounds. Never answers. |
+| Superadmins | The same, plus admins, settings and the log. Only they delete organizations.                                                                 |
 
 Where these rules are enforced:
 
-- The table `answers` is read only in `services/rounds.ts`: a person's own
-  answers for that person, and all answers of a round once, when it closes and
-  its results are computed. No admin route touches it.
-- The limits (`MIN_RESPONDENTS`, `MIN_PEERS`) are in
+- The table `answers` is read only through `services/rounds.ts`: the answers for
+  the organization they belong to, and for admins only their number.
+- The limits (`MIN_PEERS`, `MIN_OUTCOMES`) are in
   `packages/shared/src/scoring.ts`. The server applies them; what a person may
   not see is never sent to the browser.
 - `http/middleware.ts` checks who is asking: `requireMember`,
@@ -81,27 +78,22 @@ Where these rules are enforced:
   member route is limited to the person's own organization.
 - The log and the server's log lines hold no answers and no message texts.
 
-An average of one or two people nearly names them. So a round opens only in an
-organization with at least 3 people, invited ones included, and it closes only
-with at least 3 respondents. A statement that fewer than 3 of them rated (the
-others said "don't know") shows no result and does not count in its area. An organization of one or two people can use the
-experiments and write to the team, but gets no results.
-
 ## The life of a round
 
-1. **Open.** A lead starts the first round, once there are at least three people. Each later one opens by itself, by
-   default three months after the one before opened. The round keeps a copy of
-   the active statements, so later edits do not change it. Only one round per
-   organization is open at a time.
-2. **Answer.** Each answer is saved at once (1 to 5, or "don't know"), so people
-   can stop and continue. Sending is final and needs an answer to every
-   statement.
-3. **Close.** With at least three answers, the round closes when everyone has
-   sent theirs, after its last day (by default 21 days), or earlier when a lead
-   closes it. With fewer on the last day, it gets the same time again.
+1. **Open.** A lead starts the first round. Each later one opens by itself, by
+   default three months after the one before closed. The leads get an email. The
+   round keeps a copy of the active statements, so later edits do not change it.
+   Only one round per organization is open at a time.
+2. **Answer.** The leads share one set of answers. Each answer is saved at once:
+   1 to 5, "don't know" or "doesn't apply to us". Everyone in the organization
+   can see them.
+3. **Send.** A lead sends the answers once every statement has one. That closes
+   the round for good, and everyone else gets an email. The day a round is due
+   (by default 21 days after it opened) is a goal: the leads are reminded once,
+   and the round stays open until someone sends it.
 4. **Results.** Closing computes the results and stores them with the round.
-   Unsent drafts are deleted. A missing score is shown as missing, never as
-   zero.
+   "Don't know" and "doesn't apply" do not count. A missing score is shown as
+   missing, never as zero.
 5. **Act.** The lead picks up to two dimensions as focus. The app suggests
    experiments for them. An experiment has an owner, regular check-ins and an
    outcome.
@@ -115,32 +107,35 @@ five seconds in any case. A failed email is tried four more times over about two
 and a half hours. After sending, the text is deleted. Every ten minutes it runs
 these jobs (`worker/jobs.ts`), each safe to run at any time and more than once:
 
-| Job                | What it does                                                               |
-| ------------------ | -------------------------------------------------------------------------- |
-| `close-rounds`     | Closes rounds whose last day is over, or extends one with too few answers. |
-| `open-rounds`      | Opens the next round of active organizations.                              |
-| `remind-rounds`    | Reminds people who have not answered, once, three days before the end.     |
-| `remind-check-ins` | Reminds an experiment's owner on the day of a check-in.                    |
-| `refresh-inbox`    | Finds what needs an admin, and settles items whose reason has gone.        |
-| `prune-emails`     | Forgets sent emails after 90 days.                                         |
+| Job                | What it does                                                           |
+| ------------------ | ---------------------------------------------------------------------- |
+| `open-rounds`      | Opens the next round of active organizations.                          |
+| `remind-rounds`    | Reminds the leads of an open round, once, three days before it is due. |
+| `remind-check-ins` | Reminds an experiment's owner on the day of a check-in.                |
+| `refresh-inbox`    | Finds what needs an admin, and settles items whose reason has gone.    |
+| `prune-emails`     | Forgets sent emails after 90 days.                                     |
 
 ## Decisions
 
 - **Invitations carry no secret.** The link only fills in the address. Signing
   in with a code sent to that address accepts the invitation. A forwarded or
   leaked invitation is worth nothing, and it cannot expire.
-- **Results only after closing.** With running results, anyone could compare the
-  average before and after a colleague's answer and calculate it.
-- **Three respondents** for results per statement, and for admins to see any
-  score. With two, each could work out the other's answer.
+- **One shared set of answers per organization.** It works for one person as
+  well as for a team, nobody waits for others, and answering together starts the
+  conversation. The app does not show where colleagues disagree. Answers per
+  person can be added later.
+- **Only leads answer.** One of them is responsible, and everyone sees who that
+  can be. When two leads change the same answer, the last change wins.
+- **"Doesn't apply" is an answer.** Some statements are about a team. A single
+  person can leave them out of the score instead of rating them low.
+- **A late round stays open.** Results nobody has sent would be half an answer.
 - **Five other organizations** for a comparison. With fewer, an average could be
   traced back to one of them. Each counts once, whatever its size.
 - **One organization per account.** Every question about rights has one answer,
   and nobody mixes up two organizations. Whoever works for two uses two
   addresses.
-- **Deleting a person deletes their answers; results stay.** Closed results are
-  stored as numbers without names, so an organization keeps its history when
-  people leave. The log keeps names.
+- **Answers belong to the organization.** They hold no names, so they and the
+  results stay when people leave. The log keeps names.
 - **A shared database, not one per organization.** The comparison needs all of
   them, and small installations stay simple.
 - **Files are made on request.** The PDF report and the CSV export come from the

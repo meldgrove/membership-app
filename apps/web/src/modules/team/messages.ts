@@ -33,17 +33,16 @@ export const messages = defineMessages({
     roleChanged: "Rolle geändert",
     selfTitle: "Leitung abgeben?",
     selfText:
-      "Danach kannst du niemanden mehr einladen und keine Runden starten. Nur eine andere Leitung kann das ändern.",
+      "Danach kannst du niemanden mehr einladen und den KI-Check nicht mehr beantworten. Nur eine andere Leitung kann das ändern.",
     selfConfirm: "Leitung abgeben",
     remove: "Entfernen",
     removeTitle: "{name} entfernen?",
-    removeText:
-      "Das Konto wird gelöscht. Antworten in einer laufenden Runde werden mit gelöscht. Ergebnisse beendeter Runden bleiben, wie sie sind.",
+    removeText: "Das Konto wird gelöscht. Antworten und Ergebnisse eurer Organisation bleiben, wie sie sind.",
     removeConfirm: "Person entfernen",
     removed: "Person entfernt",
     rolesTitle: "Was Leitungen dürfen",
     rolesText:
-      "Leitungen laden Personen ein, starten und beenden Runden und wählen den Fokus. Einzelne Antworten sehen auch sie nicht.",
+      "Leitungen laden Personen ein, starten und beantworten den KI-Check und wählen den Fokus. Alle anderen sehen Antworten und Ergebnisse.",
   },
   en: {
     title: "Team",
@@ -76,16 +75,15 @@ export const messages = defineMessages({
     roleChanged: "Role changed",
     selfTitle: "Give up the lead role?",
     selfText:
-      "After that you can no longer invite people or start rounds. Only another lead can change this.",
+      "After that you can no longer invite people or answer the AI check. Only another lead can change this.",
     selfConfirm: "Give up the lead role",
     remove: "Remove",
     removeTitle: "Remove {name}?",
-    removeText:
-      "The account is deleted, together with answers in an open round. Results of closed rounds stay as they are.",
+    removeText: "The account is deleted. The answers and results of your organization stay as they are.",
     removeConfirm: "Remove this person",
     removed: "Person removed",
     rolesTitle: "What leads may do",
     rolesText:
-      "Leads invite people, start and close rounds and choose the focus. They do not see single answers either.",
+      "Leads invite people, start and answer the AI check and choose the focus. Everyone else sees the answers and results.",
   },
 });

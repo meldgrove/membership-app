@@ -1,7 +1,7 @@
 import { beforeEach, expect, it } from "vitest";
 import { ADMIN_MODULES } from "..";
 import { getDb } from "../../db/client";
-import { submissions, supportMessages, supportThreads } from "../../db/schema";
+import { supportMessages, supportThreads } from "../../db/schema";
 import { admin, createOrganization, createUser, resetDatabase } from "../../test/helpers";
 import { closedRound, createRun, openRound, signIn } from "./test-data";
 
@@ -73,24 +73,16 @@ it("needs a session everywhere, and a superadmin where it says so", async () => 
   }
 });
 
-it("never answers with results per statement, or scores of few people", async () => {
+it("never gives an organization's answers away", async () => {
   const { cookie } = await signIn();
   const organization = await createOrganization();
-  const people = await Promise.all(
-    [1, 2, 3, 4].map(() => createUser({ organizationId: organization.id, role: "lead" })),
-  );
-  const [small, big] = [
-    await closedRound(organization.id, 2, { number: 1 }),
-    await closedRound(organization.id, 3, { number: 2, value: 4 }),
-  ];
-  await getDb()
-    .insert(submissions)
-    .values({ roundId: big.id, userId: people[0]!.id, submittedAt: new Date() });
-  await openRound(organization.id, [people[0]!.id, people[1]!.id, people[2]!.id], 3, 3);
-  await createRun(organization.id, { ownerId: people[0]!.id, state: "stuck" });
+  const lead = await createUser({ organizationId: organization.id, role: "lead" });
+  const closed = await closedRound(organization.id, { value: 4 });
+  await openRound(organization.id, 3, 3, 2);
+  await createRun(organization.id, { ownerId: lead.id, state: "stuck" });
   const [thread] = await getDb()
     .insert(supportThreads)
-    .values({ userId: people[0]!.id, subject: "Question" })
+    .values({ userId: lead.id, subject: "Question" })
     .returning();
   await getDb()
     .insert(supportMessages)
@@ -98,14 +90,13 @@ it("never answers with results per statement, or scores of few people", async ()
 
   const detail = (await admin("GET", `/api/v1/organizations/${organization.id}`, { cookie })).body;
   expect(detail.rounds).toMatchObject([
-    { number: 3, status: "open", respondents: 3, invited: 4, scores: null },
-    { id: big.id, number: 2, status: "closed", respondents: 3, scores: { people: 4 } },
-    { id: small.id, number: 1, status: "closed", respondents: 2, scores: null },
+    { number: 2, status: "open", answered: 3, total: 14, scores: null },
+    { id: closed.id, number: 1, status: "closed", answered: 14, scores: { people: 4 } },
   ]);
 
   const secret = [
-    ...Object.keys(big.results!.statements!),
-    ...["distribution", "spread", "unsure", '"answers"', '"results"', '"dimensions"'],
+    ...closed.statements.map((statement) => statement.id),
+    ...["unsure", "notApplicable", "not_applicable", '"answers"', '"results"', '"dimensions"'],
   ];
   const ids: Record<string, string> = {
     "/organizations/:id": organization.id,

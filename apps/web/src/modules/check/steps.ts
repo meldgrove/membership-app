@@ -13,7 +13,7 @@ export const stepsOf = (statements: readonly Statement[]): Step[] =>
     statements: statements.filter((statement) => statement.dimension === dimension),
   })).filter((step) => step.statements.length > 0);
 
-/** "Don't know" (null) counts as an answer. */
+/** "Don't know" and "doesn't apply" count as answers. */
 export const missingIn = (step: Step, answers: Answers) =>
   step.statements.filter((statement) => !(statement.id in answers));
 

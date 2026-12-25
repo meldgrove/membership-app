@@ -1,16 +1,16 @@
 # Membership app
 
-The app of a community of organizations that become AI-native together. Everyone
-in an organization answers a short questionnaire every few months. The app shows
-where the organization stands in seven areas, suggests experiments to try next
-and shows what changed.
+The app of a community of organizations that become AI-native together,
+from a single person to a large team. Every few months, each organization
+answers a short questionnaire once. The app shows where it stands in seven
+areas, suggests experiments to try next and shows what changed.
 
 - **Membership app**: the questionnaire, results with a report as PDF,
   experiments with check-ins, the team, and messages to the community team.
 - **Admin app**, on an address of its own: organizations and members, an inbox
   of what needs attention, analytics, the statements and experiments, and a log.
-- **Private by design**: nobody but the person themselves sees a single person's
-  answers ([who sees what](docs/architecture.md#who-sees-what)).
+- **Private by design**: only the organization itself sees its answers; the
+  community team sees scores ([who sees what](docs/architecture.md#who-sees-what)).
 - Sign-in with a code by email or a passkey; no passwords.
 - German and English, light and dark, on phones and computers.
 

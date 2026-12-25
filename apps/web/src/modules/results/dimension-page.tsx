@@ -1,18 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowRight, MessagesSquare } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { DIMENSION_LABELS, DIMENSION_QUESTIONS } from "@membership/shared/dimensions";
 import type { DimensionDetail } from "@membership/shared/api/member";
-import type { StatementResult } from "@membership/shared/scoring";
-import { Badge } from "@meldgrove/ui/badge";
+import type { Answer } from "@membership/shared/scoring";
 import { NativeSelect, NativeSelectOption } from "@meldgrove/ui/native-select";
-import { DistributionBar, DistributionLegend, ScoreTrend } from "@membership/client/charts";
+import { ScoreTrend } from "@membership/client/charts";
 import { useFormatter } from "@membership/client/format";
 import { useLocale, useLocalized, useT } from "@membership/client/i18n";
 import { AppPage } from "@/app/page";
 import { QueryView, Section, TextLink } from "@/components/parts";
-import { Change, FocusBadge } from "@/components/scores";
-import { common } from "@/lib/common";
+import { AnswerText, Change, FocusBadge } from "@/components/scores";
+import { common, labels } from "@/lib/common";
 import { ExperimentGrid } from "@/modules/experiments/cards";
 import { dimensionQuery, resultsQuery } from "./api";
 import { messages } from "./messages";
@@ -28,11 +27,6 @@ function ScoreSummary({ detail }: { detail: DimensionDetail }) {
   const facts = [
     { label: t("sinceBefore"), value: before === null ? null : <Change current={score} previous={before} /> },
     { label: tc("peersLong"), value: detail.peers === null ? null : format.score(detail.peers) },
-    {
-      label: t("myAverage"),
-      value: detail.mine === null ? null : format.score(detail.mine),
-      hint: t("onlyYou"),
-    },
   ].filter((fact) => fact.value !== null);
   return (
     <Section title={t("score")}>
@@ -45,10 +39,7 @@ function ScoreSummary({ detail }: { detail: DimensionDetail }) {
         <dl className="mt-6 divide-y border-t text-sm">
           {facts.map((fact) => (
             <div key={fact.label} className="flex items-start justify-between gap-4 py-3 last:pb-0">
-              <dt>
-                {fact.label}
-                {fact.hint ? <span className="text-muted-foreground block text-xs">{fact.hint}</span> : null}
-              </dt>
+              <dt>{fact.label}</dt>
               <dd className="font-medium tabular-nums">{fact.value}</dd>
             </div>
           ))}
@@ -80,55 +71,22 @@ function TrendSection({ detail }: { detail: DimensionDetail }) {
   );
 }
 
-function StatementResultView({ result }: { result: StatementResult }) {
-  const t = useT(messages);
-  if (result.average === null) return <p className="text-muted-foreground text-sm">{t("fewRated")}</p>;
-  const total = result.distribution.reduce((sum, count) => sum + count, 0);
-  const parts = result.distribution
-    .map((people, index) => (people > 0 ? t("distributionPart", { people, value: index + 1 }) : null))
-    .filter(Boolean)
-    .join(", ");
-  return (
-    <DistributionBar
-      distribution={result.distribution}
-      description={t("distribution", { count: total, total, parts })}
-    />
-  );
-}
-
 function StatementsSection({ detail }: { detail: DimensionDetail }) {
   const t = useT(messages);
+  const tl = useT(labels);
   const localized = useLocalized();
-  const format = useFormatter();
+  const short = (answer: Answer) =>
+    typeof answer === "number" ? String(answer) : tl(answer === null ? "unsure" : "not_applicable");
   return (
     <Section title={t("statements")} description={t("statementsText")}>
-      <DistributionLegend from={t("scaleFrom")} to={t("scaleTo")} className="flex-wrap" />
-      <ol className="mt-2 divide-y">
-        {detail.statements.map(({ id, text, result, previous, disagreement, mine }) => (
-          <li key={id} className="grid gap-3 py-5 last:pb-0">
-            <div className="flex items-start justify-between gap-6">
-              <p className="max-w-prose text-sm text-pretty">{localized(text)}</p>
-              {result && result.average !== null ? (
-                <p className="shrink-0 text-xl leading-tight font-semibold tabular-nums">
-                  <span className="sr-only">{t("score")}: </span>
-                  {format.score(result.average)}
-                </p>
-              ) : null}
-            </div>
-            {result ? <StatementResultView result={result} /> : null}
-            <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-2 text-xs empty:hidden">
-              {disagreement ? (
-                <Badge variant="outline" title={t("disagreementHint")} className="text-foreground">
-                  <MessagesSquare aria-hidden />
-                  {t("disagreement")}
-                </Badge>
-              ) : null}
-              {previous !== null ? <span>{t("previous", { score: format.score(previous) })}</span> : null}
-              {result && result.unsure > 0 ? <span>{t("unsure", { count: result.unsure })}</span> : null}
-              {mine !== undefined ? (
-                <span title={t("onlyYou")}>
-                  {mine === null ? t("mineUnsure") : t("mine", { value: mine })}
-                </span>
+      <ol className="divide-y">
+        {detail.statements.map(({ id, text, answer, previous }) => (
+          <li key={id} className="grid gap-1.5 py-4 text-sm first:pt-0 last:pb-0">
+            <p className="max-w-prose text-pretty">{localized(text)}</p>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <AnswerText answer={answer} />
+              {previous !== undefined ? (
+                <p className="text-muted-foreground text-xs">{t("previous", { answer: short(previous) })}</p>
               ) : null}
             </div>
           </li>

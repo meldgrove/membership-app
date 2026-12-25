@@ -1,6 +1,6 @@
+import type { Answer } from "@membership/shared/scoring";
 import { ApiError } from "@membership/client/api";
 
-export type Answer = number | null;
 export type Answers = Record<string, Answer>;
 
 export type QueueState = {

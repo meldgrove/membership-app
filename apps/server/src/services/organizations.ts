@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
+import { desc, eq, sql, type SQL } from "drizzle-orm";
 import type {
   AdminRound,
   newOrganizationSchema,
@@ -7,7 +7,7 @@ import type {
   updateOrganizationSchema,
 } from "@membership/shared/api/admin";
 import type { OrganizationState } from "@membership/shared/api/member";
-import { MIN_RESPONDENTS, scoresOf } from "@membership/shared/scoring";
+import { scoresOf } from "@membership/shared/scoring";
 import type { Page } from "@membership/shared/api/common";
 import type { z } from "zod";
 import { audit } from "../core/audit";
@@ -15,11 +15,11 @@ import { today } from "../core/dates";
 import { containing } from "../core/like";
 import { organizationState } from "../core/organization";
 import type { DbOrTx, Tx } from "../db/client";
-import { organizations, rounds, submissions, supportThreads, users } from "../db/schema";
+import { organizations, rounds, supportThreads, users } from "../db/schema";
 import { notFound, validationError } from "../http/errors";
 import { memberRows } from "./members";
 import { detachAdmins, invitePeople, lockOrganization, type By } from "./people";
-import { lockOpenRound } from "./rounds";
+import { answeredIn, lockOpenRound } from "./rounds";
 import { runRows, toRun } from "./runs";
 
 /*
@@ -46,11 +46,11 @@ type Row = {
   last_active_on: string | null;
   round_number: number | null;
   round_open: boolean;
-  round_respondents: number;
-  round_invited: number;
+  round_answered: number;
+  round_total: number;
 };
 
-/** By name. Reads how many people took part in the newest round, never its results. */
+/** By name. Reads how much of the newest round is answered, never its answers or results. */
 async function organizationRows(
   db: DbOrTx,
   where: SQL,
@@ -61,9 +61,8 @@ async function organizationRows(
       o.membership_start::text, o.membership_end::text,
       people.members, people.invited, people.last_active_on::text,
       newest.number as round_number, newest.closed_at is null as round_open,
-      coalesce((newest.results->>'respondents')::int, (select count(*) from submissions s
-        where s.round_id = newest.id and s.submitted_at is not null)) as round_respondents,
-      coalesce(newest.invited, people.members) as round_invited
+      ${answeredIn(sql`newest.id`)} as round_answered,
+      jsonb_array_length(newest.statements) as round_total
     from (select * from organizations o where ${where}
       order by lower(o.name), o.id limit ${page.limit} offset ${page.offset}) o
     cross join lateral (
@@ -91,8 +90,8 @@ async function organizationRows(
         : {
             number: row.round_number,
             status: row.round_open ? "open" : "closed",
-            respondents: row.round_respondents,
-            invited: row.round_invited,
+            answered: row.round_answered,
+            total: row.round_total,
           },
   }));
 }
@@ -114,39 +113,24 @@ export async function listOrganizations(
   return { items: await organizationRows(db, where, filter), total: rows[0]!.total };
 }
 
-/** Rounds, newest first. Scores only once closed, and only with enough respondents. */
-async function adminRounds(db: DbOrTx, organizationId: string, people: number): Promise<AdminRound[]> {
-  const [rows, submitted] = await Promise.all([
-    db.select().from(rounds).where(eq(rounds.organizationId, organizationId)).orderBy(desc(rounds.number)),
-    db.$count(
-      submissions,
-      and(
-        isNotNull(submissions.submittedAt),
-        inArray(
-          submissions.roundId,
-          db
-            .select({ id: rounds.id })
-            .from(rounds)
-            .where(and(eq(rounds.organizationId, organizationId), sql`${rounds.closedAt} is null`)),
-        ),
-      ),
-    ),
-  ]);
-  return rows.map((round) => {
-    const respondents = round.results?.respondents ?? submitted;
-    return {
-      id: round.id,
-      number: round.number,
-      status: round.closedAt ? "closed" : "open",
-      openedAt: round.openedAt.toISOString(),
-      dueOn: round.dueOn,
-      closedAt: round.closedAt?.toISOString() ?? null,
-      respondents,
-      invited: round.invited ?? people,
-      scores:
-        round.closedAt && round.results && respondents >= MIN_RESPONDENTS ? scoresOf(round.results) : null,
-    };
-  });
+/** Rounds, newest first. Scores only once closed. */
+async function adminRounds(db: DbOrTx, organizationId: string): Promise<AdminRound[]> {
+  const rows = await db
+    .select({ round: rounds, answered: answeredIn(sql`rounds.id`) })
+    .from(rounds)
+    .where(eq(rounds.organizationId, organizationId))
+    .orderBy(desc(rounds.number));
+  return rows.map(({ round, answered }) => ({
+    id: round.id,
+    number: round.number,
+    status: round.closedAt ? "closed" : "open",
+    openedAt: round.openedAt.toISOString(),
+    dueOn: round.dueOn,
+    closedAt: round.closedAt?.toISOString() ?? null,
+    answered,
+    total: round.statements.length,
+    scores: round.results && scoresOf(round.results),
+  }));
 }
 
 export async function organizationDetail(db: DbOrTx, id: string): Promise<OrganizationDetail> {
@@ -155,7 +139,7 @@ export async function organizationDetail(db: DbOrTx, id: string): Promise<Organi
   if (!organization || !row) throw notFound();
   const [people, roundList, runList, threads] = await Promise.all([
     memberRows(db, { organizationId: id }),
-    adminRounds(db, id, row.members),
+    adminRounds(db, id),
     runRows(db, id),
     db
       .select({

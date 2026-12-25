@@ -6,9 +6,9 @@ import type {
   SavedAnswer,
   SubmitResult,
 } from "@membership/shared/api/member";
+import type { Answer } from "@membership/shared/scoring";
 import { api } from "@membership/client/api";
 import { useChange } from "@/lib/query";
-import type { Answer } from "./answer-queue";
 
 export const roundsQuery = queryOptions({
   queryKey: ["rounds"],
@@ -25,5 +25,4 @@ export const saveAnswer = (roundId: string, statementId: string, value: Answer) 
   api.put<SavedAnswer>(`/rounds/${roundId}/answers`, { statementId, value });
 
 export const useStartRound = () => useChange(() => api.post<RoundSummary>("/rounds"));
-export const useCloseRound = () => useChange((id: string) => api.post<RoundSummary>(`/rounds/${id}/close`));
 export const useSubmit = (id: string) => useChange(() => api.post<SubmitResult>(`/rounds/${id}/submit`));

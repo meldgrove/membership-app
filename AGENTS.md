@@ -5,9 +5,9 @@ on two hosts, served by one server. Start with [README.md](README.md) and
 - **This repository is public.** No names of real organizations or people, no
   server names, no internal plans, no secrets. Examples use `example.org`.
 - Do not add a license.
-- An admin never sees one person's answers. `answers` is read only in
-  `apps/server/src/services/rounds.ts` and `results.ts`, and only for its own
-  person or to compute the results of a closed round.
+- An admin never sees an organization's answers, only its scores. `answers` is
+  read only in `apps/server/src/services/rounds.ts` and `results.ts`, and only
+  for its own organization or to count them.
 - The API contract is `packages/shared/src/api`. Change it there first.
 - Every text exists in German and English. Address people informally ("du").
   Plain words, sentence case; a button says what happens.

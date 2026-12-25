@@ -7,23 +7,21 @@ const HEADER: Record<Locale, string[]> = {
     "Organisation",
     "Runde",
     "Beendet am",
-    "Teilgenommen",
-    "Eingeladen",
     "Dimension",
     "Wert (1 bis 5)",
     "Antworten",
     "Weiß nicht",
+    "Betrifft uns nicht",
   ],
   en: [
     "Organization",
     "Round",
     "Closed on",
-    "Respondents",
-    "Invited",
     "Dimension",
     "Score (1 to 5)",
     "Answers",
     "Don't know",
+    "Doesn't apply to us",
   ],
 };
 
@@ -42,17 +40,16 @@ export function resultsCsv(
   const decimal = (value: number) => value.toFixed(2).replace(".", locale === "de" ? "," : ".");
   const rows = rounds.flatMap((round) =>
     DIMENSIONS.map((dimension) => {
-      const { score, answers, unsure } = round.results.dimensions[dimension];
+      const { score, answers, unsure, notApplicable } = round.results.dimensions[dimension];
       return [
         organization,
         round.number,
         dayOf(round.closedAt),
-        round.results.respondents,
-        round.invited ?? round.results.respondents,
         DIMENSION_LABELS[dimension][locale],
         score === null ? "" : decimal(score),
         answers,
         unsure,
+        notApplicable,
       ];
     }),
   );

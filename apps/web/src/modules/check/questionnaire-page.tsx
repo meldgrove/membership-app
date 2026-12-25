@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, Check, CircleCheck, CloudOff, Lock, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, CircleCheck, CloudOff, Eye, Users } from "lucide-react";
 import {
   DIMENSION_GROUPS,
   DIMENSION_LABELS,
@@ -28,15 +28,16 @@ import { EmptyState } from "@meldgrove/ui/states";
 import { cn } from "@meldgrove/ui/utils";
 import { ApiError } from "@membership/client/api";
 import { useErrorMessage } from "@membership/client/errors";
-import { useFormatter } from "@membership/client/format";
 import { useLocale, useLocalized, useT } from "@membership/client/i18n";
 import { useMay } from "@/app/me";
 import { AppPage } from "@/app/page";
-import { QueryView, TextLink } from "@/components/parts";
+import { QueryView, Section, TextLink } from "@/components/parts";
+import { AnswerText } from "@/components/scores";
 import { common } from "@/lib/common";
 import { AnswerQueue, type Answers, type QueueState } from "./answer-queue";
-import { questionnaireQuery, saveAnswer, useSubmit } from "./api";
+import { questionnaireQuery, roundsQuery, saveAnswer, useSubmit } from "./api";
 import { messages } from "./messages";
+import { RoundProgress } from "./check-page";
 import { questionnaireRoute } from "./routes";
 import { StatementField } from "./statement-field";
 import { missingIn, neighbors, resumeAt, stepsOf, type Place, type Step } from "./steps";
@@ -219,6 +220,7 @@ function StepHeading({ children, className }: { children: ReactNode; className?:
 
 function Intro(props: { steps: Step[]; onNext: () => void }) {
   const t = useT(messages);
+  const people = useQuery(roundsQuery).data?.people ?? 1;
   const count = props.steps.reduce((sum, step) => sum + step.statements.length, 0);
   return (
     <div className="grid gap-8">
@@ -230,10 +232,16 @@ function Intro(props: { steps: Step[]; onNext: () => void }) {
           <li>{t("introHow2")}</li>
           <li>{t("introHow3")}</li>
         </ul>
+        {people > 1 ? (
+          <p className="flex items-center gap-2 text-sm font-medium">
+            <Users className="size-4 shrink-0" aria-hidden />
+            {t("together")}
+          </p>
+        ) : null}
       </div>
       <Card>
         <CardContent className="flex gap-4">
-          <ShieldCheck className="size-6 shrink-0 text-(--series-now)" aria-hidden />
+          <Eye className="size-6 shrink-0 text-(--series-now)" aria-hidden />
           <div className="space-y-3">
             <h3 className="leading-6 font-semibold">{t("privacyTitle")}</h3>
             <ul className="max-w-prose space-y-2 text-sm text-pretty">
@@ -453,29 +461,23 @@ function QuestionnaireForm({ questionnaire }: { questionnaire: Questionnaire }) 
   );
 }
 
-/** After sending, or when it is too late to answer. */
+/** After sending: the round is closed. */
 function Finished({ questionnaire }: { questionnaire: Questionnaire }) {
   const t = useT(messages);
-  const tc = useT(common);
-  const format = useFormatter();
-  const { round, submittedAt } = questionnaire;
-  const closed = round.status === "closed";
-  const missing = round.invited - round.respondents;
   const focusHeading = useCallback((element: HTMLDivElement | null) => {
     element?.focus({ preventScroll: true });
     window.scrollTo({ top: 0 });
   }, []);
-  const waiting = `${t("thanksWaiting", { count: missing, date: format.date(round.dueOn) })} ${t("thanksMine")}`;
   return (
-    <CheckPageFrame round={round}>
+    <CheckPageFrame round={questionnaire.round}>
       <div ref={focusHeading} tabIndex={-1} className="outline-none">
         <EmptyState
-          icon={submittedAt ? <CircleCheck className="text-(--series-now)" /> : <Lock />}
-          title={t(submittedAt ? "thanksTitle" : "closedTitle")}
-          description={closed ? t(submittedAt ? "thanksClosed" : "closedText") : waiting}
+          icon={<CircleCheck className="text-(--series-now)" />}
+          title={t("closedTitle")}
+          description={t("closedText")}
           action={
-            <Button asChild variant={closed ? "default" : "outline"}>
-              <Link to={closed ? "/results" : "/"}>{closed ? t("toResults") : tc("toStart")}</Link>
+            <Button asChild>
+              <Link to="/results">{t("toResults")}</Link>
             </Button>
           }
         />
@@ -484,27 +486,45 @@ function Finished({ questionnaire }: { questionnaire: Questionnaire }) {
   );
 }
 
-function QuestionnaireView({ questionnaire }: { questionnaire: Questionnaire }) {
+/** The answers so far, for everyone who cannot change them. */
+function AnswerView({ questionnaire }: { questionnaire: Questionnaire }) {
   const t = useT(messages);
-  const tc = useT(common);
+  const locale = useLocale();
+  const localized = useLocalized();
   const may = useMay();
-  if (questionnaire.submittedAt || questionnaire.round.status === "closed")
-    return <Finished questionnaire={questionnaire} />;
-  if (!may.change)
-    return (
-      <CheckPageFrame round={questionnaire.round}>
-        <EmptyState
-          icon={<Lock />}
-          title={t("inactiveTitle")}
-          action={
-            <Button asChild variant="outline">
-              <Link to="/">{tc("toStart")}</Link>
-            </Button>
-          }
-        />
-      </CheckPageFrame>
-    );
-  return <QuestionnaireForm questionnaire={questionnaire} />;
+  return (
+    <CheckPageFrame round={questionnaire.round}>
+      <div className="grid gap-2">
+        <StepHeading>{t("answers")}</StepHeading>
+        <p className="text-muted-foreground max-w-prose text-pretty">
+          {t(may.change ? "readOnly" : "pausedOpen")}
+        </p>
+      </div>
+      <RoundProgress round={questionnaire.round} />
+      {stepsOf(questionnaire.statements).map(({ dimension, statements }) => (
+        <Section key={dimension} title={DIMENSION_LABELS[dimension][locale]}>
+          <ul className="divide-y">
+            {statements.map(({ id, text }) => (
+              <li key={id} className="grid gap-1.5 py-4 text-sm first:pt-0 last:pb-0">
+                <p className="max-w-prose text-pretty">{localized(text)}</p>
+                <AnswerText answer={questionnaire.answers[id]} />
+              </li>
+            ))}
+          </ul>
+        </Section>
+      ))}
+    </CheckPageFrame>
+  );
+}
+
+function QuestionnaireView({ questionnaire }: { questionnaire: Questionnaire }) {
+  const may = useMay();
+  if (questionnaire.round.status === "closed") return <Finished questionnaire={questionnaire} />;
+  return may.lead ? (
+    <QuestionnaireForm questionnaire={questionnaire} />
+  ) : (
+    <AnswerView questionnaire={questionnaire} />
+  );
 }
 
 export function QuestionnairePage() {

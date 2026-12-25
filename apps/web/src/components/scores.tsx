@@ -7,14 +7,14 @@ import {
   type Dimension,
 } from "@membership/shared/dimensions";
 import type { Results } from "@membership/shared/api/member";
-import { roundScore, type DimensionScores } from "@membership/shared/scoring";
+import { roundScore, type Answer, type DimensionScores } from "@membership/shared/scoring";
 import { Badge } from "@meldgrove/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@meldgrove/ui/table";
 import { cn } from "@meldgrove/ui/utils";
 import type { ScoreSeries } from "@membership/client/charts";
 import { useFormatter } from "@membership/client/format";
 import { useLocale, useT } from "@membership/client/i18n";
-import { common } from "@/lib/common";
+import { common, labels } from "@/lib/common";
 import { TextLink } from "./parts";
 
 export const hasScores = (scores: DimensionScores) => Object.values(scores).some((score) => score !== null);
@@ -63,6 +63,23 @@ export function Change(props: { current: number | null; previous: number | null;
   );
 }
 
+/** The answer to one statement in words, with its number if it has one. */
+export function AnswerText({ answer }: { answer: Answer | undefined }) {
+  const t = useT(labels);
+  if (typeof answer !== "number")
+    return (
+      <p className="text-muted-foreground">
+        {t(answer === undefined ? "unanswered" : answer === null ? "unsure" : "not_applicable")}
+      </p>
+    );
+  return (
+    <p className="font-medium">
+      <span className="tabular-nums">{answer}</span>
+      <span className="text-muted-foreground font-normal">, {t(`scale${answer as 1 | 2 | 3 | 4 | 5}`)}</span>
+    </p>
+  );
+}
+
 export function FocusBadge() {
   const t = useT(common);
   return (
@@ -74,20 +91,15 @@ export function FocusBadge() {
 }
 
 /** Every dimension with its numbers: the text version of the radar. Small screens show fewer columns. */
-export function ScoreTable(props: { results: Results; grouped?: boolean; showMine?: boolean }) {
+export function ScoreTable(props: { results: Results; grouped?: boolean }) {
   const t = useT(common);
   const locale = useLocale();
   const format = useFormatter();
   const { latest, before, peers } = latestScores(props.results);
   if (!latest) return null;
-  const mine = props.showMine ? props.results.mine : null;
-  const columns = 2 + Number(Boolean(before)) + Number(Boolean(peers)) + Number(Boolean(mine));
+  const columns = 2 + Number(Boolean(before)) + Number(Boolean(peers));
 
   const row = (dimension: Dimension): ReactNode => {
-    const more = [
-      peers ? `${t("peers")} ${format.score(peers[dimension])}` : null,
-      mine ? `${t("you")} ${format.score(mine[dimension])}` : null,
-    ].filter(Boolean);
     return (
       <TableRow key={dimension}>
         <th scope="row" className="py-2.5 pr-2 text-left font-normal">
@@ -97,9 +109,9 @@ export function ScoreTable(props: { results: Results; grouped?: boolean; showMin
             </TextLink>
             {props.results.focus.includes(dimension) ? <FocusBadge /> : null}
           </span>
-          {more.length > 0 ? (
+          {peers ? (
             <span className="text-muted-foreground block text-xs tabular-nums @lg:hidden">
-              {more.join(" · ")}
+              {t("peers")} {format.score(peers[dimension])}
             </span>
           ) : null}
         </th>
@@ -116,11 +128,6 @@ export function ScoreTable(props: { results: Results; grouped?: boolean; showMin
             {format.score(peers[dimension])}
           </TableCell>
         ) : null}
-        {mine ? (
-          <TableCell className="text-muted-foreground hidden text-right tabular-nums @lg:table-cell">
-            {format.score(mine[dimension])}
-          </TableCell>
-        ) : null}
       </TableRow>
     );
   };
@@ -134,7 +141,6 @@ export function ScoreTable(props: { results: Results; grouped?: boolean; showMin
             <TableHead className="text-right">{t("now")}</TableHead>
             {before ? <TableHead className="text-right">{t("change")}</TableHead> : null}
             {peers ? <TableHead className="hidden text-right @lg:table-cell">{t("peers")}</TableHead> : null}
-            {mine ? <TableHead className="hidden text-right @lg:table-cell">{t("you")}</TableHead> : null}
           </TableRow>
         </TableHeader>
         {props.grouped ? (

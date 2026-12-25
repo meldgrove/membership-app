@@ -17,8 +17,8 @@ import { EFFORTS, type Effort, type OrganizationState, type Run, type SupportMes
 
 /*
  * The admin API: /api/v1 on the admin app's own domain, with a session of its
- * own. Admins never see one person's answers: only who took part, and the
- * scores of closed rounds with at least MIN_RESPONDENTS respondents.
+ * own. Admins never see an organization's answers: only how many statements it
+ * has answered, and the scores of closed rounds.
  */
 
 // GET /api/auth/start?redirect=/path   sends the browser to the membership app to sign in
@@ -60,8 +60,9 @@ export type AdminDashboard = {
     organization: { id: string; name: string };
     number: number;
     dueOn: string;
-    respondents: number;
-    invited: number;
+    /** Statements answered so far, of all. */
+    answered: number;
+    total: number;
   }[];
   recent: LogEntry[];
 };
@@ -71,7 +72,6 @@ export type AdminDashboard = {
 export const INBOX_TYPES = [
   "message",
   "invitation_unanswered",
-  "low_participation",
   "experiment_stuck",
   "membership_ending",
   "email_failed",
@@ -87,7 +87,7 @@ export type InboxItem = {
   /** The person it is about. */
   person: { id: string; name: string; email: string } | null;
   /** Details per type, to build the text:
-   *  message: subject, excerpt · invitation_unanswered: days · low_participation: number, respondents, invited, dueOn
+   *  message: subject, excerpt · invitation_unanswered: days
    *  experiment_stuck: titleDe, titleEn, reason ("stuck" | "overdue") · membership_ending: endsOn
    *  email_failed: kind, recipient, error */
   data: Record<string, string | number | null>;
@@ -149,7 +149,7 @@ export type OrganizationRow = {
   membershipEnd: string | null;
   lastActiveOn: string | null;
   /** Newest round. */
-  round: { number: number; status: "open" | "closed"; respondents: number; invited: number } | null;
+  round: { number: number; status: "open" | "closed"; answered: number; total: number } | null;
 };
 export const organizationQuerySchema = pageQuerySchema.extend({
   q: z.string().trim().max(100).optional(),
@@ -181,9 +181,9 @@ export type AdminRound = {
   openedAt: string;
   dueOn: string;
   closedAt: string | null;
-  respondents: number;
-  invited: number;
-  /** Null while open, and below MIN_RESPONDENTS respondents. */
+  answered: number;
+  total: number;
+  /** Null while open. */
   scores: DimensionScores | null;
 };
 // GET /organizations/:id
@@ -215,8 +215,6 @@ export type MemberRow = {
   organization: { id: string; name: string };
   invitedAt: string;
   lastActiveOn: string | null;
-  /** Whether they submitted the newest round; null without one. Never what they answered. */
-  answered: boolean | null;
 };
 export const memberQuerySchema = pageQuerySchema.extend({
   q: z.string().trim().max(100).optional(),
@@ -230,7 +228,7 @@ export const updateMemberSchema = z
   .object({ name: z.string().trim().max(100), role: z.enum(MEMBER_ROLES) })
   .partial();
 // POST /members/:id/resend
-// DELETE /members/:id: deletes the account and its answers; 409 "last_lead"
+// DELETE /members/:id: deletes the account; 409 "last_lead"
 
 // ---- Analytics
 
@@ -251,8 +249,6 @@ export type Analytics = {
     active: number;
     experimentsStarted: number;
     experimentsFinished: number;
-    /** Of the rounds that closed in that month; null without one. */
-    participation: number | null;
   }[];
   /** Members who used the app per week (Monday, YYYY-MM-DD), oldest first; at most 26. */
   weeks: { week: string; active: number }[];
@@ -341,9 +337,9 @@ export type { Effort };
 
 // GET, PUT /settings
 export const settingsSchema = z.object({
-  /** Months from one round's opening to the next. */
+  /** Months from the end of one round to the start of the next. */
   roundEveryMonths: z.number().int().min(1).max(12),
-  /** Days to answer. */
+  /** Days to answer, until the day a round is due. */
   roundDays: z.number().int().min(3).max(60),
 });
 export type Settings = z.infer<typeof settingsSchema>;

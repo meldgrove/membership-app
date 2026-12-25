@@ -37,10 +37,9 @@ type Row = {
   organization_name: string;
   invited_at: string;
   last_active_on: string | null;
-  answered: boolean | null;
 };
 
-/** Members by name; people without a name by their address. Whether they answered, never what. */
+/** Members by name; people without a name by their address. */
 export async function memberRows(
   db: DbOrTx,
   filter: Filter,
@@ -49,10 +48,7 @@ export async function memberRows(
   const { rows } = await db.execute<Row>(sql`
     select u.id, u.name, u.email, u.role, u.joined_at is not null as joined, u.invited_at,
       o.id as organization_id, o.name as organization_name,
-      (select max(a.day)::text from activity_days a where a.user_id = u.id) as last_active_on,
-      (select exists (select 1 from submissions s
-          where s.round_id = r.id and s.user_id = u.id and s.submitted_at is not null)
-        from rounds r where r.organization_id = o.id order by r.number desc limit 1) as answered
+      (select max(a.day)::text from activity_days a where a.user_id = u.id) as last_active_on
     from users u join organizations o on o.id = u.organization_id
     where ${matching(filter)}
     order by lower(coalesce(nullif(u.name, ''), u.email)), u.id
@@ -66,7 +62,6 @@ export async function memberRows(
     organization: { id: row.organization_id, name: row.organization_name },
     invitedAt: new Date(row.invited_at).toISOString(),
     lastActiveOn: row.last_active_on,
-    answered: row.answered,
   }));
 }
 

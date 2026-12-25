@@ -11,9 +11,6 @@ export const messages = defineMessages({
     empty: "Noch niemand da",
     emptyText: "Lege eine Organisation an, dann kommen die ersten Mitglieder dazu.",
     lastActive: "Zuletzt aktiv",
-    answered: "Neueste Runde",
-    didAnswer: "Hat geantwortet",
-    didNotAnswer: "Keine Antwort",
     noRound: "Keine Runde",
     invitedAt: "Eingeladen {when}",
     makeLead: "Zur Leitung machen",
@@ -26,7 +23,7 @@ export const messages = defineMessages({
     removed: "{name} ist entfernt",
     removeTitle: "{name} entfernen?",
     removeText:
-      "Löscht das Konto bei {organization} mit den eigenen Antworten. Ergebnisse beendeter Runden bleiben, weil sie keine Namen enthalten. Das lässt sich nicht rückgängig machen.",
+      "Löscht das Konto bei {organization}. Antworten und Ergebnisse der Organisation bleiben. Das lässt sich nicht rückgängig machen.",
     removeInvited: "Zieht die Einladung bei {organization} zurück und löscht das Konto. Der Platz wird frei.",
     removeSubmit: "Endgültig entfernen",
   },
@@ -40,9 +37,6 @@ export const messages = defineMessages({
     empty: "Nobody here yet",
     emptyText: "Add an organization, and the first members will follow.",
     lastActive: "Last active",
-    answered: "Latest round",
-    didAnswer: "Answered",
-    didNotAnswer: "No answer",
     noRound: "No round",
     invitedAt: "Invited {when}",
     makeLead: "Make lead",
@@ -55,7 +49,7 @@ export const messages = defineMessages({
     removed: "{name} was removed",
     removeTitle: "Remove {name}?",
     removeText:
-      "Deletes the account at {organization} with the person's own answers. Results of ended rounds stay, because they hold no names. This cannot be undone.",
+      "Deletes the account at {organization}. The answers and results of the organization stay. This cannot be undone.",
     removeInvited:
       "Withdraws the invitation to {organization} and deletes the account. The seat becomes free.",
     removeSubmit: "Remove for good",

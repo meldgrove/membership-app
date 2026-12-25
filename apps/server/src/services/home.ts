@@ -1,6 +1,5 @@
 import type { Home, OrganizationState, Task, TaskType } from "@membership/shared/api/member";
 import type { AdminRole, MemberRole } from "@membership/shared/roles";
-import { MIN_RESPONDENTS } from "@membership/shared/scoring";
 import { addDays, today } from "../core/dates";
 
 /** Check-ins show up as tasks this many days ahead. */
@@ -9,8 +8,6 @@ const CHECK_IN_AHEAD_DAYS = 2;
 type Facts = Omit<Home, "tasks"> & {
   person: { id: string; adminRole: AdminRole | null; passkeys: number; role: MemberRole };
   state: OrganizationState;
-  /** Statements of the open round the person has answered, of all. */
-  progress: { done: number; of: number } | null;
 };
 
 /** What the person should do next, most important first. */
@@ -33,15 +30,11 @@ export function tasksFor(facts: Facts, day = today()): Task[] {
 
   // Admins cannot open the admin app without a passkey; for a lead it is only the safer sign-in.
   if (person.passkeys === 0 && person.adminRole) add("add_passkey", "/settings");
-  const enough = facts.people >= MIN_RESPONDENTS;
-  if (lead && !enough) add("invite_colleagues", "/team");
-  if (lead && enough && !openRound && results.rounds.length === 0) add("start_round", "/check");
-  if (openRound && openRound.mine !== "submitted")
-    add("answer", "/check", { dueOn: openRound.dueOn, progress: facts.progress });
-  if (lead && openRound?.mine === "submitted" && openRound.respondents < openRound.invited)
-    add("remind_colleagues", "/check", {
+  if (lead && !openRound && results.rounds.length === 0) add("start_round", "/check");
+  if (lead && openRound)
+    add("answer", "/check", {
       dueOn: openRound.dueOn,
-      progress: { done: openRound.respondents, of: openRound.invited },
+      progress: { done: openRound.answered, of: openRound.total },
     });
   if (lead && results.rounds.length > 0 && results.focus.length === 0) add("choose_focus", "/results");
   const running = facts.runs.filter((run) => run.status === "running");

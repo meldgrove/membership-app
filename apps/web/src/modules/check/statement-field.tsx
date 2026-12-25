@@ -1,10 +1,9 @@
 import { useId } from "react";
 import type { Statement } from "@membership/shared/api/member";
-import { ANSWER_VALUES } from "@membership/shared/scoring";
+import { ANSWER_VALUES, type Answer } from "@membership/shared/scoring";
 import { cn } from "@meldgrove/ui/utils";
 import { useLocalized, useT } from "@membership/client/i18n";
-import type { Answer } from "./answer-queue";
-import { messages } from "./messages";
+import { labels } from "@/lib/common";
 
 const option = [
   "relative flex h-12 cursor-pointer items-center justify-center rounded-lg border text-sm font-medium tabular-nums transition-colors select-none",
@@ -12,14 +11,14 @@ const option = [
   "has-focus-visible:border-ring has-focus-visible:ring-ring/50 has-focus-visible:ring-[3px]",
 ].join(" ");
 
-/** One statement with its scale: a group of radio buttons, one of them "don't know". */
+/** One statement with its scale: a group of radio buttons, two of them without a score. */
 export function StatementField(props: {
   statement: Statement;
   /** Undefined: not answered yet. */
   answer: Answer | undefined;
   onAnswer: (value: Answer) => void;
 }) {
-  const t = useT(messages);
+  const t = useT(labels);
   const localized = useLocalized();
   const name = useId();
   const { answer, onAnswer, statement } = props;
@@ -38,7 +37,7 @@ export function StatementField(props: {
       <legend className="mb-4 max-w-prose text-base leading-relaxed font-medium text-pretty">
         {localized(statement.text)}
       </legend>
-      <div className="grid gap-x-6 gap-y-3 sm:grid-cols-[1fr_auto]">
+      <div className="grid gap-3">
         <div>
           <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
             {ANSWER_VALUES.map((value) => (
@@ -53,10 +52,17 @@ export function StatementField(props: {
             <span>{t("scale5")}</span>
           </div>
         </div>
-        <label className={cn(option, "h-11 px-5 font-normal sm:h-12")}>
-          {radio(null, t("unsure"))}
-          {t("unsure")}
-        </label>
+        <div className="grid grid-cols-2 gap-1.5 sm:gap-2">
+          {([null, "not_applicable"] as const).map((value) => {
+            const label = t(value ?? "unsure");
+            return (
+              <label key={label} className={cn(option, "h-11 px-2 text-center font-normal")}>
+                {radio(value, label)}
+                {label}
+              </label>
+            );
+          })}
+        </div>
       </div>
     </fieldset>
   );

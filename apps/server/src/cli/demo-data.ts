@@ -39,9 +39,9 @@ export type DemoOrganization = {
   createdDaysAgo?: number;
   /** When the newest round opened; the ones before it three months apart. */
   lastRoundDaysAgo?: number;
-  /** How many people submitted each closed round, oldest first. */
-  closedRounds: number[];
-  openRound?: { submitted: number[]; draft: number[] };
+  closedRounds: number;
+  /** How many statements of an open round are answered. */
+  openRound?: number;
   /** Usual answer in the first round, and how much it rises per round. */
   level: number;
   rise: number;
@@ -77,8 +77,8 @@ export const DEMO_ORGANIZATIONS: DemoOrganization[] = [
     ],
     notes: "Lena ist unsere Ansprechperson. Nächstes Gespräch nach der vierten Runde.",
     lastRoundDaysAgo: 9,
-    closedRounds: [4, 5, 6],
-    openRound: { submitted: [2, 3, 4], draft: [1] },
+    closedRounds: 3,
+    openRound: 11,
     level: 2.5,
     rise: 0.3,
     strong: ["direction", "people"],
@@ -142,7 +142,7 @@ export const DEMO_ORGANIZATIONS: DemoOrganization[] = [
           {
             from: "admin",
             hoursAgo: 28,
-            body: "Hallo Lena, die Runde läuft noch fast zwei Wochen. Melde dich gern, wenn es dann eng wird.",
+            body: "Hallo Lena, das geht von selbst: Die Runde bleibt offen, bis ihr eure Antworten abschickt.",
           },
         ],
       },
@@ -177,7 +177,7 @@ export const DEMO_ORGANIZATIONS: DemoOrganization[] = [
     ],
     invited: [{ name: "Greta Haselnuss", daysAgo: 12 }],
     lastRoundDaysAgo: 58,
-    closedRounds: [4, 6, 6, 7],
+    closedRounds: 4,
     level: 2.3,
     rise: 0.35,
     strong: ["people", "adaptability"],
@@ -234,7 +234,7 @@ export const DEMO_ORGANIZATIONS: DemoOrganization[] = [
     seats: 6,
     people: ["Ida Silberfaden", "Kolja Paukenschlag", "Mina Farbenfroh", "Rasmus Vorhang", "Leyla Lampion"],
     lastRoundDaysAgo: 44,
-    closedRounds: [3, 4, 5],
+    closedRounds: 3,
     level: 2.7,
     rise: 0.2,
     strong: ["adaptability", "direction"],
@@ -274,8 +274,8 @@ export const DEMO_ORGANIZATIONS: DemoOrganization[] = [
       "Fiete Landkarte",
     ],
     lastRoundDaysAgo: 17,
-    closedRounds: [4, 5],
-    openRound: { submitted: [1, 4], draft: [2] },
+    closedRounds: 2,
+    openRound: 5,
     level: 2.2,
     rise: 0.4,
     strong: ["people"],
@@ -325,7 +325,7 @@ export const DEMO_ORGANIZATIONS: DemoOrganization[] = [
     endsInDays: 32,
     notes: "Möchte vor der Verlängerung über weitere Plätze sprechen.",
     lastRoundDaysAgo: 65,
-    closedRounds: [5, 5],
+    closedRounds: 2,
     level: 3.0,
     rise: 0.25,
     strong: ["governance", "resilience"],
@@ -357,7 +357,7 @@ export const DEMO_ORGANIZATIONS: DemoOrganization[] = [
     people: ["Rosa Gartenzaun", "Mateo Hausflur", "Wilma Klingelschild", "Ole Treppenhaus"],
     invited: [{ name: "Nuria Dachluke", daysAgo: 4 }],
     lastRoundDaysAgo: 33,
-    closedRounds: [3, 4],
+    closedRounds: 2,
     level: 2.0,
     rise: 0.45,
     strong: ["people", "adaptability"],
@@ -375,13 +375,26 @@ export const DEMO_ORGANIZATIONS: DemoOrganization[] = [
     ],
   },
   {
+    name: "Studio Alleinunterwegs",
+    seats: 1,
+    people: ["Nele Einfall"],
+    notes: "Eine Person, viele KI-Agenten.",
+    lastRoundDaysAgo: 40,
+    closedRounds: 2,
+    level: 3.4,
+    rise: 0.3,
+    strong: ["execution", "adaptability"],
+    weak: ["resilience"],
+    focus: ["resilience"],
+  },
+  {
     name: "Klimabüro Irgendwo",
     seats: 6,
     people: ["Juna Windrad", "Karim Sonnendach", "Lotte Moosgrün", "Bela Regentonne", "Frieda Komposthaufen"],
     paused: true,
     notes: "Pausiert wegen Umzug, meldet sich im Frühjahr.",
     lastRoundDaysAgo: 105,
-    closedRounds: [3, 4],
+    closedRounds: 2,
     level: 2.6,
     rise: 0.15,
     strong: ["direction"],
@@ -393,7 +406,7 @@ export const DEMO_ORGANIZATIONS: DemoOrganization[] = [
     people: [],
     invited: [{ name: "Malte Speichenrad", daysAgo: 2 }],
     createdDaysAgo: 2,
-    closedRounds: [],
+    closedRounds: 0,
     level: 2.5,
     rise: 0,
     strong: [],
