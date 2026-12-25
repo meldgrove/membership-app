@@ -1,12 +1,11 @@
 import { logger } from "../logger";
 import { pruneEmails } from "../email/deliver";
 import { refreshInbox } from "../services/inbox";
-import { closeDueRounds, openDueRounds, remindRounds } from "../services/round-jobs";
+import { openDueRounds, remindRounds } from "../services/round-jobs";
 import { remindCheckIns } from "../services/run-jobs";
 
 /** The scheduled jobs, in order. Each must be safe to run at any time and more than once. */
 const JOBS: [name: string, run: () => Promise<unknown>][] = [
-  ["close-rounds", closeDueRounds],
   ["open-rounds", openDueRounds],
   ["remind-rounds", remindRounds],
   ["remind-check-ins", remindCheckIns],

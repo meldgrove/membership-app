@@ -2,7 +2,7 @@ import type { Statement } from "@membership/shared/api/member";
 import { computeResults } from "@membership/shared/scoring";
 import { addDays, today } from "../../core/dates";
 import { getDb } from "../../db/client";
-import { checkIns, experiments, rounds, runs, statements, submissions } from "../../db/schema";
+import { answers, checkIns, experiments, rounds, runs, statements } from "../../db/schema";
 import { adminCookie, createStatements, createUser } from "../../test/helpers";
 
 /** Shared by the tests of the admin API. */
@@ -20,17 +20,13 @@ async function askedStatements(): Promise<Statement[]> {
   }));
 }
 
-/** A closed round in which every respondent chose `value` everywhere. */
+/** A closed round with the same answer for every statement. */
 export async function closedRound(
   organizationId: string,
-  respondents: number,
-  values: { number?: number; value?: number; invited?: number; closedAt?: Date } = {},
+  values: { number?: number; value?: number; closedAt?: Date } = {},
 ) {
-  const { number = 1, value = 3, invited = respondents, closedAt = new Date() } = values;
+  const { number = 1, value = 3, closedAt = new Date() } = values;
   const asked = await askedStatements();
-  const given = Array.from({ length: respondents }, () =>
-    asked.map(({ id, dimension }) => ({ statementId: id, dimension, value })),
-  );
   const [round] = await getDb()
     .insert(rounds)
     .values({
@@ -40,14 +36,15 @@ export async function closedRound(
       openedAt: new Date(closedAt.getTime() - 86_400_000),
       dueOn: addDays(today(), -1),
       closedAt,
-      invited,
-      results: computeResults(given.flat(), respondents),
+      results: computeResults(asked.map(({ dimension }) => ({ dimension, value }))),
     })
     .returning();
+  await answer(round!, asked.length, value);
   return round!;
 }
 
-export async function openRound(organizationId: string, submittedBy: string[], dueInDays = 3, number = 1) {
+/** An open round with this many answers. */
+export async function openRound(organizationId: string, answered = 0, dueInDays = 3, number = 1) {
   const [round] = await getDb()
     .insert(rounds)
     .values({
@@ -57,11 +54,17 @@ export async function openRound(organizationId: string, submittedBy: string[], d
       dueOn: addDays(today(), dueInDays),
     })
     .returning();
-  if (submittedBy.length > 0)
-    await getDb()
-      .insert(submissions)
-      .values(submittedBy.map((userId) => ({ roundId: round!.id, userId, submittedAt: new Date() })));
+  await answer(round!, answered, 3);
   return round!;
+}
+
+async function answer(round: typeof rounds.$inferSelect, count: number, value: number) {
+  if (count > 0)
+    await getDb()
+      .insert(answers)
+      .values(
+        round.statements.slice(0, count).map(({ id }) => ({ roundId: round.id, statementId: id, value })),
+      );
 }
 
 const text = (value: string) => ({ de: `${value} de`, en: `${value} en` });

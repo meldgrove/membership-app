@@ -4,7 +4,7 @@ import type { LogCategory } from "@membership/shared/api/admin";
 import type { MemberRole } from "@membership/shared/roles";
 import { audit, type LogActor } from "../core/audit";
 import type { DbOrTx, Tx } from "../db/client";
-import { activityDays, organizations, runs, sessions, submissions, users } from "../db/schema";
+import { activityDays, organizations, runs, sessions, users } from "../db/schema";
 import { sendEmail } from "../email/enqueue";
 import { invitationEmail } from "../email/messages";
 import { AppError, conflict, notFound } from "../http/errors";
@@ -142,7 +142,6 @@ export async function updateMember(
 /** Admins leave their organization but keep their accounts. Everything they did as members goes. */
 export async function detachAdmins(tx: Tx, organizationId: string, ids: string[]) {
   if (ids.length === 0) return;
-  await tx.delete(submissions).where(inArray(submissions.userId, ids));
   await tx.delete(activityDays).where(inArray(activityDays.userId, ids));
   await tx.delete(sessions).where(inArray(sessions.userId, ids));
   await tx
@@ -153,8 +152,8 @@ export async function detachAdmins(tx: Tx, organizationId: string, ids: string[]
 }
 
 /**
- * Deletes the account with its answers, sessions and passkeys. Results of
- * closed rounds stay, because they hold no names. An admin keeps the account.
+ * Deletes the account with its sessions and passkeys. The organization's answers
+ * and results stay. An admin keeps the account.
  */
 export async function removeMember(tx: Tx, userId: string, by: By, organizationId?: string) {
   const { user, organization } = await findMember(tx, userId, organizationId);

@@ -27,7 +27,7 @@ export function roundOpenedEmail(locale: Locale, round: Round): Email {
         paragraphs: [
           "Hallo,",
           `für ${round.organization} läuft jetzt eine neue Runde. Beantworte die Aussagen bis zum ${day(round.dueOn, locale)}. Das dauert etwa zehn Minuten.`,
-          "Deine Antworten siehst nur du. Alle anderen sehen nur gemeinsame Ergebnisse, sobald die Runde vorbei ist.",
+          "Jede Antwort wird sofort gespeichert. Du kannst jederzeit unterbrechen, und andere Leitungen können weitermachen.",
         ],
         action: { ...action, label: "Jetzt antworten" },
         note: REMINDERS_NOTE.de,
@@ -38,7 +38,7 @@ export function roundOpenedEmail(locale: Locale, round: Round): Email {
         paragraphs: [
           "Hello,",
           `a new round has started for ${round.organization}. Please answer the statements by ${day(round.dueOn, locale)}. It takes about ten minutes.`,
-          "Only you see your answers. Everyone else sees shared results only, once the round is over.",
+          "Every answer is saved at once. You can pause at any time, and other leads can continue.",
         ],
         action: { ...action, label: "Answer now" },
         note: REMINDERS_NOTE.en,
@@ -50,22 +50,22 @@ export function roundReminderEmail(locale: Locale, round: Round): Email {
   return locale === "de"
     ? {
         kind: "round_reminder",
-        subject: `Noch bis ${day(round.dueOn, locale)}: deine Antworten fehlen`,
+        subject: `Bis ${day(round.dueOn, locale)}: euer KI-Check ist noch offen`,
         paragraphs: [
           "Hallo,",
-          `Runde ${round.number} für ${round.organization} endet am ${day(round.dueOn, locale)}. Von dir fehlen noch Antworten.`,
-          "Was du schon beantwortet hast, ist gespeichert. Es zählt erst, wenn du deine Antworten abgibst.",
+          `die Antworten für Runde ${round.number} von ${round.organization} sind noch nicht abgeschickt. Bitte schickt sie bis zum ${day(round.dueOn, locale)} ab.`,
+          "Was ihr schon beantwortet habt, ist gespeichert. Ergebnisse gibt es, sobald eine Leitung die Antworten abschickt.",
         ],
         action: { ...action, label: "Weiter antworten" },
         note: REMINDERS_NOTE.de,
       }
     : {
         kind: "round_reminder",
-        subject: `Open until ${day(round.dueOn, locale)}: your answers are missing`,
+        subject: `By ${day(round.dueOn, locale)}: your AI check is still open`,
         paragraphs: [
           "Hello,",
-          `round ${round.number} for ${round.organization} ends on ${day(round.dueOn, locale)}. Your answers are still missing.`,
-          "Anything you already answered is saved. It counts only once you submit your answers.",
+          `the answers for round ${round.number} of ${round.organization} have not been sent yet. They are due by ${day(round.dueOn, locale)}.`,
+          "Anything you already answered is saved. The results appear once a lead sends the answers.",
         ],
         action: { ...action, label: "Continue" },
         note: REMINDERS_NOTE.en,

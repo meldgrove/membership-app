@@ -1,9 +1,8 @@
-import { randomUUID } from "node:crypto";
-import { desc, eq, isNotNull } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { DIMENSIONS } from "@membership/shared/dimensions";
 import type { Statement } from "@membership/shared/api/member";
 import type { LogAction } from "@membership/shared/log-actions";
-import { computeResults, type ScoredAnswer } from "@membership/shared/scoring";
+import { computeResults, type Answer } from "@membership/shared/scoring";
 import { config } from "../config";
 import { ensureDefaults } from "../content/defaults";
 import { addDays, addMonths, today } from "../core/dates";
@@ -22,7 +21,6 @@ import {
   rounds,
   runs,
   statements,
-  submissions,
   supportMessages,
   supportThreads,
   users,
@@ -130,7 +128,7 @@ async function activeStatements(tx: Tx): Promise<Statement[]> {
 
 async function addOrganization(context: Context, definition: DemoOrganization) {
   const { tx, random, log, admins } = context;
-  const count = definition.closedRounds.length + (definition.openRound ? 1 : 0);
+  const count = definition.closedRounds + (definition.openRound ? 1 : 0);
   const newest = daysAgo(definition.lastRoundDaysAgo ?? 0);
   const openings = Array.from({ length: count }, (_, index) =>
     addMonths(newest, (index + 1 - count) * DEFAULT_SETTINGS.roundEveryMonths),
@@ -265,45 +263,27 @@ async function addRounds(
   openings: string[],
   people: User[],
 ) {
+  const lead = people[0]!;
   const about = { organizationId: organization.id, organizationName: organization.name };
-  const personal = new Map(people.map((person) => [person.id, (random() - 0.5) * 1.1]));
-  const perStatement = new Map(asked.map((statement) => [statement.id, (random() - 0.5) * 0.9]));
-  const answer = (person: User, statement: Statement, index: number): ScoredAnswer => {
+  const byLead = { ...about, actorId: lead.id, actorName: lead.name, category: "member" as const };
+  const perStatement = new Map(asked.map((statement) => [statement.id, (random() - 0.5) * 1.6]));
+  const answer = (statement: Statement, index: number): Answer => {
+    if (random() < 0.05) return null;
+    // Statements about a team do not fit a single person.
+    if (people.length === 1 && random() < 0.15) return "not_applicable";
     const { level, rise, strong, weak } = definition;
     const area = strong.includes(statement.dimension) ? 0.5 : weak.includes(statement.dimension) ? -0.6 : 0;
-    const usual = level + rise * index + area + personal.get(person.id)! + perStatement.get(statement.id)!;
-    const value = Math.min(5, Math.max(1, Math.round(usual + (random() - 0.5) * 1.4)));
-    return {
-      statementId: statement.id,
-      dimension: statement.dimension,
-      value: random() < 0.05 ? null : value,
-    };
+    const usual = level + rise * index + area + perStatement.get(statement.id)!;
+    return Math.min(5, Math.max(1, Math.round(usual + (random() - 0.5) * 0.8)));
   };
 
   for (const [index, opening] of openings.entries()) {
-    const open = index === definition.closedRounds.length;
-    const dueOn = addDays(opening, DEFAULT_SETTINGS.roundDays);
+    const open = index === definition.closedRounds;
     const openedAt = during(opening, random);
-    const closedAt = open ? null : new Date(Date.parse(`${dueOn}T23:00:00Z`));
-    const asked_ = people.filter((person) => person.invitedAt < (closedAt ?? new Date()));
-    const here = asked_.filter((person) => person.joinedAt && today(person.joinedAt) < dueOn);
-    const submitted = open
-      ? definition.openRound!.submitted.map((position) => people[position]!)
-      : here.slice(0, definition.closedRounds[index]);
-    const drafts = open ? definition.openRound!.draft.map((position) => people[position]!) : [];
-
-    const given = [...submitted, ...drafts].map((person) => {
-      const latest = open ? Math.floor((Date.now() - openedAt.getTime()) / 86_400_000) : 18;
-      const at = during(addDays(opening, 1 + Math.floor(random() * (latest - 1))), random);
-      const done = submitted.includes(person);
-      return {
-        id: randomUUID(),
-        person,
-        at,
-        done,
-        answers: (done ? asked : asked.slice(0, 11)).map((statement) => answer(person, statement, index)),
-      };
-    });
+    const closedAt = open ? null : during(addDays(opening, 2 + Math.floor(random() * 12)), random);
+    const given = asked
+      .slice(0, open ? definition.openRound : undefined)
+      .map((statement) => ({ statement, value: answer(statement, index) }));
     const [round] = await tx
       .insert(rounds)
       .values({
@@ -311,54 +291,28 @@ async function addRounds(
         number: index + 1,
         statements: asked,
         openedAt,
-        dueOn,
+        dueOn: addDays(opening, DEFAULT_SETTINGS.roundDays),
         closedAt,
-        remindedAt: open ? null : during(addDays(dueOn, -3), random),
-        invited: open ? null : asked_.length,
         results: open
           ? null
-          : computeResults(
-              given.flatMap((row) => row.answers),
-              given.length,
-            ),
+          : computeResults(given.map(({ statement, value }) => ({ dimension: statement.dimension, value }))),
       })
       .returning();
-    await tx.insert(submissions).values(
-      given.map(({ id, person, at, done }) => ({
-        id,
-        roundId: round!.id,
-        userId: person.id,
-        createdAt: at,
-        submittedAt: done ? at : null,
-      })),
-    );
     await tx.insert(answers).values(
-      given.flatMap((row) =>
-        row.answers.map(({ statementId, value }) => ({
-          submissionId: row.id,
-          statementId,
-          value,
-          updatedAt: row.at,
-        })),
-      ),
+      given.map(({ statement, value }) => ({
+        roundId: round!.id,
+        statementId: statement.id,
+        value: value === "not_applicable" ? null : value,
+        applies: value !== "not_applicable",
+        updatedAt: closedAt ?? new Date(),
+      })),
     );
 
     const subject = `#${index + 1}`;
     // The lead opens the first round, the app the others.
-    const lead =
-      index === 0 ? { actorId: people[0]!.id, actorName: people[0]!.name, category: "member" as const } : {};
-    log.push({ ...about, category: "system", ...lead, at: openedAt, action: "round.opened", subject });
-    if (closedAt) log.push({ ...about, at: closedAt, category: "system", action: "round.closed", subject });
-    for (const { person, at } of given.filter((row) => row.done))
-      log.push({
-        ...about,
-        at,
-        category: "member",
-        action: "answers.submitted",
-        actorId: person.id,
-        actorName: person.name,
-        subject,
-      });
+    const opener = index === 0 ? byLead : { ...about, category: "system" as const };
+    log.push({ ...opener, at: openedAt, action: "round.opened", subject });
+    if (closedAt) log.push({ ...byLead, at: closedAt, action: "round.closed", subject });
   }
 }
 
@@ -505,11 +459,6 @@ async function arrangeInbox() {
     .from(supportThreads)
     .innerJoin(users, eq(users.id, supportThreads.userId))
     .where(eq(supportThreads.status, "closed"));
-  const [round] = await db
-    .select()
-    .from(rounds)
-    .where(isNotNull(rounds.closedAt))
-    .orderBy(desc(rounds.closedAt));
   await db.insert(inboxItems).values([
     {
       type: "message",
@@ -522,16 +471,6 @@ async function arrangeInbox() {
       createdAt: thread!.thread.updatedAt,
       doneAt: new Date(thread!.thread.updatedAt.getTime() + 3 * HOUR),
       doneBy: admin!.name,
-    },
-    {
-      type: "low_participation",
-      key: `low_participation:${round!.id}`,
-      status: "done",
-      organizationId: round!.organizationId,
-      data: { number: round!.number, respondents: 2, invited: round!.invited, dueOn: round!.dueOn },
-      href: `/organizations/${round!.organizationId}`,
-      createdAt: new Date(round!.closedAt!.getTime() - 5 * 24 * HOUR),
-      doneAt: new Date(round!.closedAt!.getTime() - 2 * 24 * HOUR),
     },
   ]);
 }

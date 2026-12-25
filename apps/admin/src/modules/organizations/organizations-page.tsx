@@ -71,7 +71,7 @@ function useColumns(): Column<OrganizationRow>[] {
                 <span className="text-muted-foreground"> · {t("roundOpen")}</span>
               ) : null}
             </span>
-            <ShareBar part={round.respondents} whole={round.invited} className="max-w-40 max-sm:hidden" />
+            <ShareBar part={round.answered} whole={round.total} className="max-w-40 max-sm:hidden" />
           </span>
         ) : (
           <span className="text-muted-foreground">{t("noRound")}</span>

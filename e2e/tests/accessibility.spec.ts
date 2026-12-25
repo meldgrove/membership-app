@@ -58,7 +58,8 @@ test("the membership app is accessible", async ({ page }) => {
   }
   await page.goto("/check");
   await openFirst(page, "/check/");
-  await check(page, "Niemand sieht deine Antworten");
+  await page.goto(`${page.url().split("?")[0]}?step=intro`);
+  await check(page, "Wer eure Antworten sieht");
   await page.getByRole("button", { name: "Los geht’s" }).click();
   await page.getByRole("radio").first().check();
   await check(page, "Ausrichtung");

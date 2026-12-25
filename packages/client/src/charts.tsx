@@ -246,76 +246,22 @@ export function ScoreTrend(props: {
   );
 }
 
-const DISTRIBUTION_SHADES = [22, 40, 58, 79, 100];
-
-const shade = (index: number) =>
-  `color-mix(in oklab, var(--series-now) ${DISTRIBUTION_SHADES[index]}%, var(--card))`;
-
-/** The shades of DistributionBar from 1 to 5, between the names of both ends. */
-export function DistributionLegend(props: { from: string; to: string; className?: string }) {
-  return (
-    <p className={cn("text-muted-foreground flex items-center gap-2 text-xs", props.className)}>
-      <span>1 {props.from}</span>
-      <span aria-hidden="true" className="flex shrink-0 gap-0.5">
-        {DISTRIBUTION_SHADES.map((_, index) => (
-          <span key={index} className="h-3 w-4 rounded-sm" style={{ background: shade(index) }} />
-        ))}
-      </span>
-      <span>5 {props.to}</span>
-    </p>
-  );
-}
-
-/** How many people chose 1 to 5: one bar, light for 1 to dark for 5. The numbers are read out as text. */
-export function DistributionBar(props: {
-  distribution: readonly number[];
-  /** Says the numbers in words, for screen readers. */
-  description: string;
-}) {
-  const total = props.distribution.reduce((sum, count) => sum + count, 0);
-  if (total === 0) return null;
-  return (
-    <div
-      role="img"
-      aria-label={props.description}
-      title={props.description}
-      className="flex h-3 w-full gap-0.5"
-    >
-      {props.distribution.map((count, index) =>
-        count > 0 ? (
-          <span
-            key={index}
-            className="h-full rounded-sm"
-            style={{
-              width: `${(count / total) * 100}%`,
-              background: shade(index),
-            }}
-          />
-        ) : null,
-      )}
-    </div>
-  );
-}
-
 /** Counts over time as bars or a line, one series. */
 export function CountChart(props: {
   kind: "bar" | "line";
-  data: { label: string; value: number | null }[];
+  data: { label: string; value: number }[];
   seriesLabel: string;
-  /** Shows values as percentages (shares from 0 to 1). */
-  percent?: boolean;
   className?: string;
 }) {
   const format = useFormatter();
-  const show = (value: number) => (props.percent ? format.percent(value) : format.number(value));
   const axes = [
     <CartesianGrid key="grid" vertical={false} />,
     <XAxis key="x" dataKey="label" tickLine={false} axisLine={false} tickMargin={8} minTickGap={16} />,
     <YAxis
       key="y"
-      allowDecimals={Boolean(props.percent)}
-      domain={props.percent ? [0, 1] : [0, "auto"]}
-      tickFormatter={show}
+      allowDecimals={false}
+      domain={[0, "auto"]}
+      tickFormatter={format.number}
       tickLine={false}
       axisLine={false}
       width={44}
@@ -330,7 +276,7 @@ export function CountChart(props: {
             rows={[
               {
                 label: props.seriesLabel,
-                value: typeof payload[0]!.value === "number" ? show(payload[0]!.value) : "–",
+                value: typeof payload[0]!.value === "number" ? format.number(payload[0]!.value) : "–",
               },
             ]}
           />

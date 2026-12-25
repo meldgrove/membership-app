@@ -115,23 +115,6 @@ function Charts({ data }: { data: Analytics }) {
         />
       </ChartSection>
       <ChartSection
-        title={t("participationTitle")}
-        description={t("participationText")}
-        columns={[t("month"), t("participation")]}
-        rows={months.map((entry) => [
-          format.month(entry.month),
-          entry.participation === null ? "–" : format.percent(entry.participation),
-        ])}
-      >
-        <CountChart
-          kind="bar"
-          percent
-          className="h-59"
-          seriesLabel={t("participation")}
-          data={months.map((entry) => ({ label: format.month(entry.month), value: entry.participation }))}
-        />
-      </ChartSection>
-      <ChartSection
         title={t("experimentsTitle")}
         columns={[t("month"), t("started"), t("finished")]}
         rows={months.map((entry) => [
@@ -194,29 +177,27 @@ function Charts({ data }: { data: Analytics }) {
           <p className="text-muted-foreground text-sm">{t("scoresEmpty", { count: MIN_PEERS })}</p>
         </Section>
       )}
-      <div className="grid content-start gap-6">
-        <Section title={t("passkeysTitle")} description={t("passkeysText")}>
-          {passkeys.members > 0 ? (
-            <div className="grid gap-2">
-              <p className="flex items-baseline gap-3">
-                <span className="text-3xl font-semibold tracking-tight">
-                  {format.percent(passkeys.with / passkeys.members)}
-                </span>
-                <span className="text-muted-foreground text-sm">
-                  {t("passkeys", {
-                    part: format.number(passkeys.with),
-                    whole: format.number(passkeys.members),
-                  })}
-                </span>
-              </p>
-              <ShareBar part={passkeys.with} whole={passkeys.members} className="h-2" />
-            </div>
-          ) : (
-            <p className="text-muted-foreground text-sm">{t("noMembers")}</p>
-          )}
-        </Section>
-        <EngagementSection rows={engagement} />
-      </div>
+      <Section title={t("passkeysTitle")} description={t("passkeysText")}>
+        {passkeys.members > 0 ? (
+          <div className="grid gap-2">
+            <p className="flex items-baseline gap-3">
+              <span className="text-3xl font-semibold tracking-tight">
+                {format.percent(passkeys.with / passkeys.members)}
+              </span>
+              <span className="text-muted-foreground text-sm">
+                {t("passkeys", {
+                  part: format.number(passkeys.with),
+                  whole: format.number(passkeys.members),
+                })}
+              </span>
+            </p>
+            <ShareBar part={passkeys.with} whole={passkeys.members} className="h-2" />
+          </div>
+        ) : (
+          <p className="text-muted-foreground text-sm">{t("noMembers")}</p>
+        )}
+      </Section>
+      <EngagementSection rows={engagement} />
     </div>
   );
 }

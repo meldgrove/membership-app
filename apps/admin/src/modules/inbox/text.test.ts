@@ -8,7 +8,6 @@ const person = { id: "p", name: "Kim Beispiel", email: "kim@example.org" };
 const ITEMS: Record<InboxType, Item["data"]> = {
   message: { subject: "Rechnung", excerpt: "Hallo zusammen, …" },
   invitation_unanswered: { days: 9 },
-  low_participation: { number: 2, respondents: 2, invited: 6, dueOn: "2027-01-03" },
   experiment_stuck: { titleDe: "Prompt-Runde", titleEn: "Prompt circle", reason: "stuck" },
   membership_ending: { endsOn: "2027-01-31" },
   email_failed: { kind: "invitation", recipient: "kim@example.org", error: "550 No such user" },
@@ -29,22 +28,6 @@ describe("inboxText", () => {
       expect(todo).toMatch(/\.$/);
       expect(`${what} ${todo}`).not.toMatch(/[{}]|undefined|null|–/);
     }
-  });
-
-  it("says who has not answered, with dates of the language", () => {
-    expect(inboxText(item("low_participation"), "de").what).toBe(
-      "Beispielwerk e. V.: Runde 2 endet am 03.01.2027, und erst 2 von 6 haben geantwortet.",
-    );
-    expect(inboxText(item("low_participation"), "en").what).toBe(
-      "Beispielwerk e. V.: round 2 ends on 03/01/2027, and only 2 of 6 have answered.",
-    );
-  });
-
-  it("does not say 0 of 6", () => {
-    const data = { ...ITEMS.low_participation, respondents: 0 };
-    expect(inboxText(item("low_participation", { data }), "de").what).toContain(
-      "noch hat niemand geantwortet",
-    );
   });
 
   it("tells a stuck experiment from a silent one, and one without an owner", () => {

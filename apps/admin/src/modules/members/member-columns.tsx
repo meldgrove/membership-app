@@ -68,16 +68,6 @@ export function useMemberColumns(options: { organization: boolean }): Column<Mem
         ),
     },
     {
-      key: "answered",
-      header: t("answered"),
-      cell: (row) =>
-        row.answered === null ? (
-          <span className="text-muted-foreground">{t("noRound")}</span>
-        ) : (
-          t(row.answered ? "didAnswer" : "didNotAnswer")
-        ),
-    },
-    {
       key: "actions",
       header: tc("actions"),
       narrow: "actions",

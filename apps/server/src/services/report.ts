@@ -38,7 +38,6 @@ const TEXTS = {
   de: {
     title: "KI-Bericht",
     round: (number: number, date: string) => `Runde ${number}, beendet am ${date}`,
-    respondents: (count: number, of: number) => `${count} von ${of} Personen haben geantwortet`,
     now: "Diese Runde",
     before: "Runde davor",
     peers: "Andere Organisationen",
@@ -68,16 +67,14 @@ const TEXTS = {
     },
     notes: "So entstehen die Werte",
     explanation: [
-      "Alle Eingeladenen bewerten dieselben Aussagen von 1 (trifft gar nicht zu) bis 5 (trifft voll zu). Der Wert einer Dimension ist der Durchschnitt aller Antworten auf ihre Aussagen. „Weiß nicht“ zählt nicht mit. Ein Strich bedeutet: Es gibt keine Antworten oder keinen Vergleich.",
+      "Die Organisation bewertet sich selbst: Sie beantwortet Aussagen von 1 (trifft gar nicht zu) bis 5 (trifft voll zu). Der Wert einer Dimension ist der Durchschnitt der Antworten auf ihre Aussagen. „Weiß nicht“ und „Betrifft uns nicht“ zählen nicht mit. Ein Strich bedeutet: Es gibt keinen Wert oder keinen Vergleich.",
       `Der Vergleich ist der Durchschnitt der neuesten Ergebnisse anderer Organisationen. Jede zählt gleich viel, und es müssen mindestens ${MIN_PEERS} sein.`,
-      "Die Antworten einzelner Personen sieht niemand außer ihnen selbst. Dieser Bericht enthält nur gemeinsame Ergebnisse beendeter Runden.",
     ],
     page: (page: number, of: number) => `Seite ${page} von ${of}`,
   },
   en: {
     title: "AI report",
     round: (number: number, date: string) => `Round ${number}, closed on ${date}`,
-    respondents: (count: number, of: number) => `${count} of ${of} people answered`,
     now: "This round",
     before: "Round before",
     peers: "Other organizations",
@@ -105,9 +102,8 @@ const TEXTS = {
     },
     notes: "How the scores are made",
     explanation: [
-      "Everyone invited rates the same statements from 1 (not true at all) to 5 (completely true). A dimension's score is the average of all answers to its statements. “Don't know” does not count. A dash means there are no answers or nothing to compare.",
+      "The organization rates itself: it answers statements from 1 (not true at all) to 5 (completely true). A dimension's score is the average of the answers to its statements. “Don't know” and “Doesn't apply to us” do not count. A dash means there is no score or nothing to compare.",
       `The comparison is the average of other organizations' newest results. Each counts the same, and there must be at least\u00a0${MIN_PEERS}.`,
-      "Nobody but the people themselves sees what one person answered. This report holds only shared results of closed rounds.",
     ],
     page: (page: number, of: number) => `Page ${page} of ${of}`,
   },
@@ -174,7 +170,7 @@ export async function reportPdf(data: ReportData, locale: Locale): Promise<Buffe
     height: 72,
     ellipsis: true,
   });
-  y = write(`${roundLine}. ${t.respondents(data.round.respondents, data.round.invited)}.`, PAGE.side, y + 5, {
+  y = write(roundLine, PAGE.side, y + 5, {
     size: 10.5,
     color: MUTED,
     width: WIDTH,

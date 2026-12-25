@@ -12,15 +12,13 @@ const round: RoundSummary = {
   openedAt: "2026-06-01T08:00:00Z",
   dueOn: "2026-06-09",
   closedAt: null,
-  respondents: 2,
-  invited: 5,
-  mine: "submitted",
+  answered: 3,
+  total: 14,
 };
 const scores = Object.fromEntries(DIMENSIONS.map((key, index) => [key, 1 + index / 2])) as never;
 const results: Home["results"] = {
-  rounds: [{ id: "one", number: 1, closedAt: "", respondents: 3, invited: 3, scores }],
+  rounds: [{ id: "one", number: 1, closedAt: "", scores }],
   peers: scores,
-  mine: null,
   focus: [],
 };
 const run = (id: string, ownerId: string, nextCheckInOn: string): Run => ({
@@ -42,38 +40,34 @@ const facts = (changes: Partial<Parameters<typeof tasksFor>[0]> = {}): Parameter
   nextRoundOn: null,
   results: { ...results, rounds: [] },
   runs: [],
-  people: 1,
-  progress: null,
   ...changes,
 });
 const types = (changes: Parameters<typeof facts>[0]) =>
   tasksFor(facts(changes), day).map((task) => task.type);
 
 it("guides a new lead", () => {
-  expect(types({ people: 2 })).toEqual(["invite_colleagues", "add_passkey"]);
-  expect(types({ people: 3 })).toEqual(["start_round", "add_passkey"]);
+  expect(types({})).toEqual(["start_round", "add_passkey"]);
   const admin = { id: "me", adminRole: "admin" as const, passkeys: 0, role: "lead" as const };
-  expect(types({ person: admin })).toEqual(["add_passkey", "invite_colleagues"]);
+  expect(types({ person: admin })).toEqual(["add_passkey", "start_round"]);
 });
 
-it("asks a lead to remind others only after their own answers", () => {
+it("asks leads to answer, and nobody else", () => {
   const person = { id: "me", adminRole: null, passkeys: 1, role: "lead" as const };
-  const [task] = tasksFor(facts({ person, people: 5, openRound: round }), day);
-  expect(task).toMatchObject({ type: "remind_colleagues", overdue: true, progress: { done: 2, of: 5 } });
-  const progress = { done: 3, of: 14 };
-  const draft = tasksFor(facts({ person, people: 5, openRound: { ...round, mine: "draft" }, progress }), day);
-  expect(draft).toMatchObject([{ type: "answer", progress, dueOn: round.dueOn }]);
+  expect(tasksFor(facts({ person, openRound: round }), day)).toMatchObject([
+    { type: "answer", overdue: true, dueOn: round.dueOn, progress: { done: 3, of: 14 } },
+  ]);
+  expect(types({ person: { ...person, role: "member" }, openRound: round })).toEqual([]);
 });
 
 it("shows my own check-ins of the next two days", () => {
   const runs = [run("a", "me", "2026-06-12"), run("b", "me", "2026-06-13"), run("c", "other", "2026-06-01")];
   const person = { id: "me", adminRole: null, passkeys: 0, role: "member" as const };
-  const tasks = tasksFor(facts({ person, people: 5, results, runs }), day);
+  const tasks = tasksFor(facts({ person, results, runs }), day);
   expect(tasks.map((task) => task.href)).toEqual(["/experiments/runs/a"]);
 });
 
 it("asks for a focus and an experiment once there are results, and nothing when read-only", () => {
-  expect(types({ people: 5, results })).toEqual(["choose_focus", "start_experiment", "add_passkey"]);
+  expect(types({ results })).toEqual(["choose_focus", "start_experiment", "add_passkey"]);
   expect(types({ state: "paused" })).toEqual([]);
 });
 

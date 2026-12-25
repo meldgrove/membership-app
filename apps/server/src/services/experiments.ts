@@ -1,6 +1,6 @@
 import { and, asc, desc, eq } from "drizzle-orm";
 import { DIMENSIONS, type Dimension } from "@membership/shared/dimensions";
-import { MIN_RESPONDENTS, weakestDimensions, type DimensionScores } from "@membership/shared/scoring";
+import { MIN_OUTCOMES, weakestDimensions, type DimensionScores } from "@membership/shared/scoring";
 import type { Experiment, ExperimentCard, ExperimentList, RunOutcome } from "@membership/shared/api/member";
 import type { DbOrTx } from "../db/client";
 import { experiments, runs } from "../db/schema";
@@ -55,9 +55,7 @@ async function outcomesByExperiment(db: DbOrTx) {
     count[outcome] += 1;
     counts.set(experimentId, count);
   }
-  return new Map(
-    [...counts].filter(([, count]) => count.worked + count.partly + count.not >= MIN_RESPONDENTS),
-  );
+  return new Map([...counts].filter(([, count]) => count.worked + count.partly + count.not >= MIN_OUTCOMES));
 }
 
 const MAX_SUGGESTED = 3;

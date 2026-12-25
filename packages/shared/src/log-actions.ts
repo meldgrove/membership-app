@@ -12,7 +12,6 @@ export const LOG_ACTIONS = [
   "round.opened",
   "round.closed",
   "focus.changed",
-  "answers.submitted",
   "experiment.started",
   "experiment.finished",
   "support.message_sent",

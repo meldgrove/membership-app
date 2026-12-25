@@ -30,5 +30,5 @@ test("an invited lead signs in with a code, gives a name and sees the start page
 
   await page.getByRole("link", { name: "Übersicht" }).click();
   await expect(page.getByRole("heading", { name: "Hallo Kim", level: 1 })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Team einladen" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Zum KI-Check" })).toBeVisible();
 });

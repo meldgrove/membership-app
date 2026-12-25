@@ -9,7 +9,6 @@ import { notFound } from "../http/errors";
 import { isActive } from "./organizations";
 
 const UNANSWERED_DAYS = 7;
-const DUE_SOON_DAYS = 5;
 const OVERDUE_DAYS = 14;
 const ENDING_DAYS = 60;
 const FAILED_EMAIL_DAYS = 14;
@@ -74,33 +73,6 @@ async function unansweredInvitations(tx: Tx, day: string): Promise<Reason[]> {
       href: `/organizations/${row.organization_id}`,
     };
   });
-}
-
-async function lowParticipation(tx: Tx, day: string): Promise<Reason[]> {
-  const { rows } = await tx.execute<{
-    id: string;
-    number: number;
-    due_on: string;
-    organization_id: string;
-    respondents: number;
-    invited: number;
-  }>(sql`
-    select * from (
-      select r.id, r.number, r.due_on::text, o.id as organization_id,
-        (select count(*) from submissions s where s.round_id = r.id and s.submitted_at is not null) as respondents,
-        (select count(*) from users u where u.organization_id = o.id) as invited
-      from rounds r join organizations o on o.id = r.organization_id
-      where r.closed_at is null and r.due_on <= ${addDays(day, DUE_SOON_DAYS)} and ${isActive(day)}
-    ) open_rounds
-    where respondents * 2 < invited`);
-  return rows.map((row) => ({
-    type: "low_participation",
-    key: `low_participation:${row.id}`,
-    organizationId: row.organization_id,
-    userId: null,
-    data: { number: row.number, respondents: row.respondents, invited: row.invited, dueOn: row.due_on },
-    href: `/organizations/${row.organization_id}`,
-  }));
 }
 
 async function stuckExperiments(tx: Tx, day: string): Promise<Reason[]> {
@@ -185,7 +157,6 @@ export async function refreshInbox() {
     const reasons = [
       ...(await messages(tx)),
       ...(await unansweredInvitations(tx, day)),
-      ...(await lowParticipation(tx, day)),
       ...(await stuckExperiments(tx, day)),
       ...(await endingMemberships(tx, day)),
       ...(await failedEmails(tx)),

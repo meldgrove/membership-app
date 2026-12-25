@@ -104,16 +104,6 @@ function HistorySection({ rounds }: { rounds: ClosedRound[] }) {
               ))}
             </TableRow>
           ))}
-          <TableRow className="text-muted-foreground hover:bg-transparent">
-            <th scope="row" className="bg-card sticky left-0 py-2.5 pr-3 text-left font-normal">
-              {t("people")}
-            </th>
-            {newestFirst.map((round) => (
-              <TableCell key={round.id} className="text-right tabular-nums">
-                {`${round.respondents} / ${round.invited}`}
-              </TableCell>
-            ))}
-          </TableRow>
         </TableBody>
       </Table>
     </Section>
@@ -148,8 +138,6 @@ function ResultsView({ results }: { results: Results }) {
       description={t("description", {
         number: latest.number,
         date: format.date(latest.closedAt),
-        count: latest.respondents,
-        of: latest.invited,
       })}
       actions={
         <>
@@ -179,7 +167,7 @@ function ResultsView({ results }: { results: Results }) {
           <FocusSection results={results} />
         </div>
         <Section title={t("table")} description={t("tableText")}>
-          <ScoreTable results={results} grouped showMine />
+          <ScoreTable results={results} grouped />
         </Section>
       </div>
       {results.rounds.length > 1 ? <HistorySection rounds={results.rounds} /> : null}

@@ -109,7 +109,7 @@ docker compose exec -T postgres pg_dump -U membership -Fc membership > membershi
 ```
 
 Run it every night, for example with cron, and copy the file to another machine.
-It holds everyone's answers: encrypt it and limit who can read it. Deleted
+It holds the answers of every organization: encrypt it and limit who can read it. Deleted
 people stay in old backups, so delete those after a fixed time.
 
 To restore, into the same or a fresh setup (this replaces the current data):

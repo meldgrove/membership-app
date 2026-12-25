@@ -12,8 +12,6 @@ const round = (number: number, values: DimensionScores) => ({
   id: "round",
   number,
   closedAt: "2026-12-18T15:00:00Z",
-  respondents: 5,
-  invited: 9,
   scores: values,
 });
 
@@ -29,7 +27,7 @@ describe("the summary", () => {
 
   it("works without scores, without an earlier round and without a change", () => {
     const flat = round(1, scores(3, 3));
-    expect(summarize({ round: round(1, scores()), before: null }, "en")).toMatch(/not bring enough answers/);
+    expect(summarize({ round: round(1, scores()), before: null }, "en")).toMatch(/No statement was rated/);
     expect(summarize({ round: flat, before: null }, "en")).toMatch(/score 3.0 out of 5.*first round/);
     expect(summarize({ round: flat, before: flat }, "en")).toMatch(/have not changed/);
   });

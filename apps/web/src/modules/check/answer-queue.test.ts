@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ApiError } from "@membership/client/api";
-import { AnswerQueue, type Answer } from "./answer-queue";
+import type { Answer } from "@membership/shared/scoring";
+import { AnswerQueue } from "./answer-queue";
 
 type Call = { id: string; value: Answer; resolve: () => void; reject: (error: unknown) => void };
 

@@ -46,7 +46,7 @@ const messages = defineMessages({
     rounds: "Laufende Runden",
     roundsEmpty: "Gerade läuft keine Runde",
     roundsEmptyText: "Runden starten die Organisationen selbst oder die App nach Zeitplan.",
-    round: "Runde {number}, bis {date}",
+    round: "Runde {number}, geplant bis {date}",
     recent: "Zuletzt passiert",
     allRecent: "Protokoll öffnen",
   },
@@ -73,7 +73,7 @@ const messages = defineMessages({
     rounds: "Open rounds",
     roundsEmpty: "No round is open",
     roundsEmptyText: "Organizations start rounds themselves, or the app does on schedule.",
-    round: "Round {number}, until {date}",
+    round: "Round {number}, planned until {date}",
     recent: "Latest activity",
     allRecent: "Open the log",
   },
@@ -174,10 +174,10 @@ function RoundsCard({ rounds }: { rounds: AdminDashboard["openRounds"] }) {
                   </p>
                 </div>
                 <span className="shrink-0 tabular-nums">
-                  {tc("of", { part: round.respondents, whole: round.invited })}
+                  {tc("of", { part: round.answered, whole: round.total })}
                 </span>
               </div>
-              <ShareBar part={round.respondents} whole={round.invited} />
+              <ShareBar part={round.answered} whole={round.total} />
             </li>
           ))}
         </ul>

@@ -27,7 +27,6 @@ describe("an empty installation", () => {
     const analytics = await get("/analytics");
     expect(analytics.months).toHaveLength(6);
     expect(analytics.weeks).toHaveLength(26);
-    expect(analytics.months[0].participation).toBeNull();
     expect(Object.values(analytics.scores)).toEqual(Array(7).fill(null));
     expect(analytics.engagement).toEqual([]);
     const dashboard = await get("/dashboard");
@@ -65,8 +64,8 @@ it("counts members, activity, rounds and experiments", async () => {
     deviceType: "singleDevice",
     backedUp: false,
   });
-  await closedRound(old.id, 3, { number: 1, invited: 4 });
-  await openRound(old.id, [early.id], 3, 2);
+  await closedRound(old.id);
+  await openRound(old.id, 5, 3, 2);
   await createRun(old.id, { startedOn: today() });
   await createRun(old.id, {
     startedOn: addDays(today(), -100),
@@ -82,7 +81,7 @@ it("counts members, activity, rounds and experiments", async () => {
     members: { value: 2, previous: 1 },
     activeMembers: { value: 1, previous: 1 },
     runningExperiments: { value: 1, previous: 1 },
-    openRounds: [{ organization: { id: old.id }, number: 2, respondents: 1, invited: 3 }],
+    openRounds: [{ organization: { id: old.id }, number: 2, answered: 5, total: 14 }],
   });
   expect(dashboard.growth[0]).toMatchObject({ members: 1, organizations: 1 });
   expect(dashboard.growth[11]).toMatchObject({ members: 2, organizations: 1 });
@@ -95,7 +94,6 @@ it("counts members, activity, rounds and experiments", async () => {
     members: 2,
     experimentsStarted: 1,
     experimentsFinished: 1,
-    participation: 0.75,
   });
   expect(analytics).toMatchObject({
     funnel: { organizations: 2, withFirstRound: 1, withResults: 1, withExperiment: 1, withSecondRound: 1 },
@@ -106,18 +104,16 @@ it("counts members, activity, rounds and experiments", async () => {
   expect((await admin("GET", "/api/v1/analytics?months=5", { cookie })).status).toBe(422);
 });
 
-it("averages scores only with five organizations that enough people answered for", async () => {
+it("averages scores only with five active organizations", async () => {
   for (let count = 0; count < 4; count++) {
     const organization = await createOrganization();
-    await closedRound(organization.id, 3, { number: 1, value: 1 });
-    await closedRound(organization.id, 3, { number: 2, value: 4 });
+    await closedRound(organization.id, { number: 1, value: 1 });
+    await closedRound(organization.id, { number: 2, value: 4 });
   }
-  const few = await createOrganization();
-  await closedRound(few.id, 2, { value: 5 });
   const paused = await createOrganization({ paused: true });
-  await closedRound(paused.id, 3, { value: 5 });
+  await closedRound(paused.id, { value: 5 });
   expect((await get("/analytics")).scores.people).toBeNull();
   const fifth = await createOrganization();
-  await closedRound(fifth.id, 3, { value: 3 });
+  await closedRound(fifth.id, { value: 3 });
   expect((await get("/analytics")).scores.people).toBeCloseTo(3.8);
 });

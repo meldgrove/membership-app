@@ -38,7 +38,6 @@ describe("reasons", () => {
     const person = await createUser({ organizationId: organization.id });
     await createUser({ organizationId: organization.id });
     await createUser({ organizationId: organization.id, joinedAt: null, invitedAt: daysAgo(7) });
-    await openRound(organization.id, [person.id], 5);
     await createRun(organization.id, { state: "stuck", ownerId: person.id });
     await createRun(organization.id, { nextCheckInOn: addDays(today(), -14) });
     await getDb().insert(emails).values({
@@ -62,12 +61,11 @@ describe("reasons", () => {
     await refreshInbox();
     await refreshInbox();
     const { items: found, total, counts, types } = await inbox();
-    expect(total).toBe(7);
-    expect(counts).toEqual({ open: 7, snoozed: 0, done: 0 });
+    expect(total).toBe(6);
+    expect(counts).toEqual({ open: 6, snoozed: 0, done: 0 });
     expect(types).toEqual({
       message: 1,
       invitation_unanswered: 1,
-      low_participation: 1,
       experiment_stuck: 2,
       membership_ending: 1,
       email_failed: 1,
@@ -79,9 +77,6 @@ describe("reasons", () => {
       excerpt: expect.stringMatching(/^a b x+ …$/),
     });
     expect(data("invitation_unanswered")).toEqual([{ days: 7 }]);
-    expect(data("low_participation")).toEqual([
-      { number: 1, respondents: 1, invited: 3, dueOn: addDays(today(), 5) },
-    ]);
     expect(
       data("experiment_stuck")
         .map((row: { reason: string }) => row.reason)
@@ -102,15 +97,12 @@ describe("reasons", () => {
     const paused = await createOrganization({ paused: true, membershipEnd: addDays(today(), 5) });
     const person = await createUser({ organizationId: paused.id });
     await createUser({ organizationId: paused.id, joinedAt: null, invitedAt: daysAgo(30) });
-    await openRound(paused.id, []);
     await createRun(paused.id, { state: "stuck" });
 
     const active = await createOrganization({ membershipEnd: addDays(today(), 61) });
-    const [one] = [
-      await createUser({ organizationId: active.id }),
-      await createUser({ organizationId: active.id }),
-    ];
-    await openRound(active.id, [one.id]);
+    await createUser({ organizationId: active.id });
+    // A late round is the leads' business.
+    await openRound(active.id, 0, -10);
     await createUser({ joinedAt: null, invitedAt: daysAgo(30), adminRole: "admin" });
     await createRun(active.id, { state: "on_track", nextCheckInOn: addDays(today(), -13) });
     const email = { recipient: "x@example.org", subject: "", text: "", html: "", status: "failed" as const };

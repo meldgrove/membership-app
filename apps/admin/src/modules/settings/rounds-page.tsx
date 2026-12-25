@@ -18,21 +18,22 @@ const messages = defineMessages({
     title: "Runden",
     description: "Der Rhythmus, in dem Organisationen den Fragebogen beantworten.",
     schedule: "Zeitplan",
-    scheduleText: "Gilt für alle Organisationen, ab der nächsten Runde. Laufende Runden behalten ihr Ende.",
+    scheduleText:
+      "Gilt für alle Organisationen, ab der nächsten Runde. Laufende Runden behalten ihren Termin.",
     every: "Abstand in Monaten",
-    everyHint: "Von Beginn zu Beginn. Danach startet die nächste Runde von selbst.",
+    everyHint: "Vom Ende einer Runde an. Danach startet die nächste von selbst.",
     days: "Tage zum Antworten",
-    daysHint: "Haben vorher alle geantwortet, endet die Runde früher.",
+    daysHint: "Die Runde endet, sobald eine Leitung die Antworten abschickt, auch danach noch.",
   },
   en: {
     title: "Rounds",
     description: "The rhythm in which organizations answer the questionnaire.",
     schedule: "Schedule",
-    scheduleText: "Applies to every organization, from the next round on. Running rounds keep their end.",
+    scheduleText: "Applies to every organization, from the next round on. Open rounds keep their date.",
     every: "Months between rounds",
-    everyHint: "From start to start. After that, the next round opens by itself.",
+    everyHint: "Counted from the end of a round. After that, the next one opens by itself.",
     days: "Days to answer",
-    daysHint: "The round ends earlier once everyone has answered.",
+    daysHint: "The round ends once a lead sends the answers, even after that day.",
   },
 });
 

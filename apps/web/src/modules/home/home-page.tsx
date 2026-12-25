@@ -1,12 +1,10 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, Building2, Check } from "lucide-react";
+import { ArrowUpRight, Building2 } from "lucide-react";
 import type { ClosedRound, Home } from "@membership/shared/api/member";
-import { MIN_RESPONDENTS } from "@membership/shared/scoring";
 import { Button } from "@meldgrove/ui/button";
 import { EmptyState } from "@meldgrove/ui/states";
-import { cn } from "@meldgrove/ui/utils";
 import { api } from "@membership/client/api";
 import { ScoreRadar } from "@membership/client/charts";
 import { useFormatter } from "@membership/client/format";
@@ -25,34 +23,23 @@ const homeQuery = queryOptions({ queryKey: ["home"], queryFn: () => api.get<Home
 /** Before the first results: what will happen, and how far it is. */
 function StartSection({ home }: { home: Home }) {
   const t = useT(messages);
-  const { openRound: round, people } = home;
+  const round = home.openRound;
   const steps = [
     {
       title: t("how1"),
       text: t("how1Text"),
-      state: t("how1State", { count: people }),
-      done: people >= MIN_RESPONDENTS,
+      state: round ? t("how1State", { count: round.answered, of: round.total }) : null,
     },
-    {
-      title: t("how2"),
-      text: t("how2Text"),
-      state: round ? t("how2State", { count: round.respondents, of: round.invited }) : null,
-      done: false,
-    },
-    { title: t("how3"), text: t("how3Text"), state: null, done: false },
+    { title: t("how2"), text: t("how2Text"), state: null },
+    { title: t("how3"), text: t("how3Text"), state: null },
   ];
   return (
     <Section title={t("howTitle")}>
       <ol className="grid gap-x-8 gap-y-6 md:grid-cols-3">
         {steps.map((step, index) => (
           <li key={step.title} className="flex gap-4 text-sm md:flex-col md:gap-3">
-            <span
-              className={cn(
-                "flex size-8 shrink-0 items-center justify-center rounded-full border font-semibold tabular-nums",
-                step.done && "border-transparent bg-(--series-now) text-white dark:text-black",
-              )}
-            >
-              {step.done ? <Check className="size-4" aria-label={t("done")} /> : index + 1}
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full border font-semibold tabular-nums">
+              {index + 1}
             </span>
             <div className="space-y-1">
               <h3 className="font-medium">{step.title}</h3>
@@ -76,8 +63,6 @@ function StandingSection({ home, latest }: { home: Home; latest: ClosedRound }) 
       description={t("standingText", {
         number: latest.number,
         date: format.date(latest.closedAt),
-        count: latest.respondents,
-        of: latest.invited,
       })}
       action={<SectionLink to="/results">{t("allResults")}</SectionLink>}
     >

@@ -5,7 +5,7 @@ import { focusSchema, type DimensionDetail, type Results } from "@membership/sha
 import { getDb } from "../../db/client";
 import type { MemberEnv } from "../../http/env";
 import { notFound } from "../../http/errors";
-import { jsonBody, queryOf, requireLead, requireMember, type Member } from "../../http/middleware";
+import { jsonBody, queryOf, requireLead, requireMember } from "../../http/middleware";
 import { changeFocus, closedRounds, dimensionDetail, resultsFor } from "../../services/results";
 import { resultsCsv } from "../../services/results-csv";
 import { reportData } from "../../services/report-data";
@@ -13,17 +13,16 @@ import { reportPdf } from "../../services/report";
 
 const router = new Hono<MemberEnv>();
 const localeQuery = z.object({ locale: localeSchema.optional() });
-const scopeOf = (person: Member) => ({ id: person.id, organizationId: person.organization.id });
 
 router.get("/results", async (c) =>
-  c.json((await resultsFor(getDb(), scopeOf(requireMember(c)))) satisfies Results),
+  c.json((await resultsFor(getDb(), requireMember(c).organization.id)) satisfies Results),
 );
 
 router.put("/results/focus", async (c) => {
   const lead = requireLead(c);
   const { dimensions } = await jsonBody(c, focusSchema);
   await getDb().transaction((tx) => changeFocus(tx, lead, dimensions));
-  return c.json((await resultsFor(getDb(), scopeOf(lead))) satisfies Results);
+  return c.json((await resultsFor(getDb(), lead.organization.id)) satisfies Results);
 });
 
 router.get("/results/dimensions/:dimension", async (c) => {
@@ -31,7 +30,7 @@ router.get("/results/dimensions/:dimension", async (c) => {
   const dimension = dimensionSchema.safeParse(c.req.param("dimension"));
   if (!dimension.success) throw notFound();
   const { round } = queryOf(c, z.object({ round: idSchema.optional() }));
-  const detail = await dimensionDetail(getDb(), scopeOf(person), dimension.data, round);
+  const detail = await dimensionDetail(getDb(), person.organization.id, dimension.data, round);
   return c.json(detail satisfies DimensionDetail);
 });
 
