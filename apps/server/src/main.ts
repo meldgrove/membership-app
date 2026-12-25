@@ -1,5 +1,6 @@
 import { serve } from "@hono/node-server";
 import { config } from "./config";
+import { ensureDefaults } from "./content/defaults";
 import { closeDb } from "./db/client";
 import { runMigrations } from "./db/migrate";
 import { createApp } from "./http/app";
@@ -11,6 +12,7 @@ async function main() {
   const { APP_ROLE: role, PORT, HOST, APP_URL, ADMIN_URL } = config();
   if (role === "migrate") {
     await runMigrations();
+    await ensureDefaults();
     await closeDb();
     return;
   }
