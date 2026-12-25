@@ -1,0 +1,30 @@
+# Local development: PostgreSQL 18, and Mailpit, which catches every email.
+#   docker compose -f compose.dev.yaml up -d
+# Mailpit: http://localhost:8055 (SMTP on localhost:1055).
+name: membership-dev
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: membership
+      POSTGRES_PASSWORD: membership
+      POSTGRES_DB: membership
+    ports:
+      - "127.0.0.1:55492:5432"
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U membership -d membership"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:v1.33
+    ports:
+      - "127.0.0.1:1055:1025"
+      - "127.0.0.1:8055:8025"
+
+volumes:
+  postgres:
