@@ -6,8 +6,11 @@
 .env
 .env.*
 !.env.example
+compose*.yaml
+Dockerfile
 playwright-report
 test-results
 
 docs
+e2e
 *.md

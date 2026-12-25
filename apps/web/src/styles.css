@@ -1,2 +1,10 @@
 @import "tailwindcss";
 @import "@membership/client/styles.css";
+
+/* Native controls and scrollbars follow the theme. */
+:root {
+  color-scheme: light;
+}
+.dark {
+  color-scheme: dark;
+}

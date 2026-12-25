@@ -132,7 +132,12 @@ function GappedRadar(props: { points?: RadarPoint[]; series: SeriesKey }) {
 }
 
 /** The seven dimensions on a scale of 1 to 5. */
-export function ScoreRadar(props: { series: ScoreSeries[]; className?: string }) {
+export function ScoreRadar(props: {
+  series: ScoreSeries[];
+  /** Off when the page names the series itself, e.g. on switches. */
+  legend?: boolean;
+  className?: string;
+}) {
   const locale = useLocale();
   const format = useFormatter();
   const data = DIMENSIONS.map((dimension) => ({
@@ -144,8 +149,14 @@ export function ScoreRadar(props: { series: ScoreSeries[]; className?: string })
   return (
     <figure className={props.className}>
       <div aria-hidden="true">
-        <ChartContainer config={{}} className="mx-auto aspect-square max-h-96 w-full">
-          <RadarChart data={data} outerRadius="72%" accessibilityLayer={false}>
+        <ChartContainer config={{}} className="mx-auto aspect-[5/4] max-h-96 w-full">
+          {/* The margin holds the longest name, so none is cut on a phone. */}
+          <RadarChart
+            data={data}
+            outerRadius="100%"
+            margin={{ top: 24, right: 74, bottom: 24, left: 74 }}
+            accessibilityLayer={false}
+          >
             <PolarGrid />
             <PolarAngleAxis dataKey="name" tick={{ fontSize: 12, fill: "var(--foreground)" }} />
             <PolarRadiusAxis
@@ -184,7 +195,7 @@ export function ScoreRadar(props: { series: ScoreSeries[]; className?: string })
           </RadarChart>
         </ChartContainer>
       </div>
-      <SeriesLegend series={props.series} className="mt-2" />
+      {props.legend === false ? null : <SeriesLegend series={props.series} className="mt-2" />}
     </figure>
   );
 }
@@ -237,6 +248,24 @@ export function ScoreTrend(props: {
 
 const DISTRIBUTION_SHADES = [22, 40, 58, 79, 100];
 
+const shade = (index: number) =>
+  `color-mix(in oklab, var(--series-now) ${DISTRIBUTION_SHADES[index]}%, var(--card))`;
+
+/** The shades of DistributionBar from 1 to 5, between the names of both ends. */
+export function DistributionLegend(props: { from: string; to: string; className?: string }) {
+  return (
+    <p className={cn("text-muted-foreground flex items-center gap-2 text-xs", props.className)}>
+      <span>1 {props.from}</span>
+      <span aria-hidden="true" className="flex shrink-0 gap-0.5">
+        {DISTRIBUTION_SHADES.map((_, index) => (
+          <span key={index} className="h-3 w-4 rounded-sm" style={{ background: shade(index) }} />
+        ))}
+      </span>
+      <span>5 {props.to}</span>
+    </p>
+  );
+}
+
 /** How many people chose 1 to 5: one bar, light for 1 to dark for 5. The numbers are read out as text. */
 export function DistributionBar(props: {
   distribution: readonly number[];
@@ -259,7 +288,7 @@ export function DistributionBar(props: {
             className="h-full rounded-sm"
             style={{
               width: `${(count / total) * 100}%`,
-              background: `color-mix(in oklab, var(--series-now) ${DISTRIBUTION_SHADES[index]}%, var(--card))`,
+              background: shade(index),
             }}
           />
         ) : null,
@@ -338,6 +367,97 @@ export function CountChart(props: {
           </LineChart>
         )}
       </ChartContainer>
+    </div>
+  );
+}
+
+/** Two counts of the same kind over time, e.g. all members and active ones. */
+export function CountComparison(props: {
+  kind: "bar" | "line";
+  data: { label: string; now: number; peers: number }[];
+  /** What the two series are, "now" first. */
+  labels: { now: string; peers: string };
+  className?: string;
+}) {
+  const format = useFormatter();
+  const series = (["now", "peers"] as const).map((key) => ({ key, label: props.labels[key] }));
+  const axes = [
+    <CartesianGrid key="grid" vertical={false} />,
+    <XAxis key="x" dataKey="label" tickLine={false} axisLine={false} tickMargin={8} minTickGap={16} />,
+    <YAxis
+      key="y"
+      allowDecimals={false}
+      domain={[0, "auto"]}
+      tickFormatter={format.number}
+      tickLine={false}
+      axisLine={false}
+      width={44}
+    />,
+    <ChartTooltip
+      key="tooltip"
+      cursor={props.kind === "bar" ? { fill: "var(--muted)" } : true}
+      content={({ active, payload, label }) =>
+        active && payload?.length ? (
+          <TooltipBox
+            title={label}
+            rows={series.map(({ key, label: name }) => ({
+              mark: <SeriesMark series={key} />,
+              label: name,
+              value: format.number((payload[0]!.payload as Record<typeof key, number>)[key]),
+            }))}
+          />
+        ) : null
+      }
+    />,
+  ];
+  const margin = { left: 0, right: 12, top: 8 };
+  return (
+    <div aria-hidden="true">
+      <ChartContainer config={{}} className={cn("aspect-auto h-52 w-full", props.className)}>
+        {props.kind === "bar" ? (
+          <BarChart data={props.data} margin={margin} barGap={2} accessibilityLayer={false}>
+            {axes}
+            {series.map(({ key }) => (
+              <Bar
+                key={key}
+                dataKey={key}
+                fill={SERIES[key].color}
+                radius={[4, 4, 0, 0]}
+                maxBarSize={16}
+                isAnimationActive={false}
+              />
+            ))}
+          </BarChart>
+        ) : (
+          <LineChart data={props.data} margin={margin} accessibilityLayer={false}>
+            {axes}
+            {series.map(({ key }) => (
+              <Line
+                key={key}
+                dataKey={key}
+                stroke={SERIES[key].color}
+                strokeWidth={2}
+                strokeDasharray={SERIES[key].dash}
+                dot={false}
+                activeDot={{ r: 4 }}
+                isAnimationActive={false}
+              />
+            ))}
+          </LineChart>
+        )}
+      </ChartContainer>
+      {props.kind === "line" ? (
+        <SeriesLegend series={series} className="mt-2" />
+      ) : (
+        <ul className="mt-2 flex flex-wrap justify-center gap-x-5 gap-y-1 text-sm">
+          {series.map(({ key, label }) => (
+            <li key={key} className="flex items-center gap-2">
+              <span className="size-3 rounded-sm" style={{ background: SERIES[key].color }} />
+              {label}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

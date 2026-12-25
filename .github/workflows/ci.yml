@@ -1,0 +1,130 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "26.13.0"
+
+jobs:
+  checks:
+    name: Lint, types, unit tests, build, audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+      - name: Migrations match the schema
+        run: |
+          npm run db:generate
+          if [ -n "$(git status --porcelain apps/server/drizzle)" ]; then
+            git status --porcelain apps/server/drizzle
+            echo "The schema in apps/server/src/db/schema has changes without a migration. Run: npm run db:generate"
+            exit 1
+          fi
+      - run: npm run build
+      # High and critical advisories in the production dependencies fail CI;
+      # the script lists the exceptions, each with a date.
+      - run: node scripts/audit.mjs
+
+  integration:
+    name: Integration tests (PostgreSQL 18, Mailpit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: membership
+          POSTGRES_PASSWORD: membership
+          POSTGRES_DB: membership
+        ports: ["55492:5432"]
+        options: >-
+          --health-cmd "pg_isready -U membership -d membership"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+      mailpit:
+        image: axllent/mailpit:v1.33
+        ports: ["1055:1025", "8055:8025"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run test:integration
+
+  e2e:
+    name: End-to-end in Chromium
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: PostgreSQL and Mailpit
+        run: docker compose -f compose.dev.yaml up -d --wait
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm run test:e2e
+      - name: Playwright report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -t membership-app .
+      - name: The image runs as a non-root user
+        run: test "$(docker run --rm --entrypoint id membership-app -u)" = "1000"
+      - name: compose.yaml starts both apps
+        env:
+          POSTGRES_PASSWORD: ci
+          APP_URL: https://community.example.org
+          ADMIN_URL: https://admin.community.example.org
+          AUTH_SECRET: only-for-this-ci-run-only-for-this-ci-run
+          SMTP_URL: smtp://localhost:1025
+          MAIL_FROM: Community <community@example.org>
+        run: |
+          docker compose up -d --wait || { docker compose logs; exit 1; }
+          for host in community.example.org admin.community.example.org; do
+            curl -fsS -H "Accept: text/html" -H "Host: $host" http://127.0.0.1:3000/ | grep -q '<div id="root">'
+          done
+          docker compose exec -T web cli create-superadmin admin@example.org

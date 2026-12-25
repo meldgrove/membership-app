@@ -136,7 +136,7 @@ export type DimensionDetail = {
   }[];
   suggestions: ExperimentCard[];
 };
-// PUT /results/focus (lead)
+// PUT /results/focus (lead): answers Results
 export const focusSchema = z.object({
   dimensions: z
     .array(dimensionSchema)
@@ -216,14 +216,14 @@ export type RunDetail = Run & {
     createdAt: string;
   }[];
 };
-// POST /runs: answers Run
+// POST /runs: answers Run; 409 "already_running" while the same experiment runs
 export const startRunSchema = z.object({
   experimentId: idSchema,
   ownerId: idSchema,
   checkInEveryDays: z.union([z.literal(7), z.literal(14), z.literal(28)]),
   goal: nullableText(500),
 });
-// PATCH /runs/:id
+// PATCH /runs/:id: answers RunDetail; 409 "run_finished" for every change after the end
 export const updateRunSchema = z
   .object({
     ownerId: idSchema,
@@ -256,10 +256,10 @@ export type TeamMember = {
 export type Team = { members: TeamMember[]; seats: number };
 // POST /team (lead): invites people; answers Team; 409 "no_seats", 409 "email_taken"
 export const inviteSchema = z.object({ emails: z.array(emailSchema).min(1).max(50) });
-// POST /team/:id/resend (lead)
-// PATCH /team/:id (lead): 409 "last_lead" when the organization would have no lead
+// POST /team/:id/resend (lead): answers Team
+// PATCH /team/:id (lead): answers Team; 409 "last_lead" when the organization would have no lead
 export const updateTeamMemberSchema = z.object({ role: z.enum(MEMBER_ROLES) });
-// DELETE /team/:id (lead): deletes the account and its answers; closed results stay
+// DELETE /team/:id (lead): deletes the account and its answers; closed results stay. Answers Team
 
 // ---- Messages to Meldgrove
 

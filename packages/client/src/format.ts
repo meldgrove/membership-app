@@ -51,6 +51,17 @@ export function createFormatter(locale: Locale, now: () => number = Date.now) {
       const [unit, size] = UNITS.find(([, length]) => Math.abs(seconds) >= length) ?? UNITS.at(-1)!;
       return relative.format(Math.round(seconds / size), unit);
     },
+    /** A calendar date in words, counted in whole days: "heute", "gestern", "vor 3 Wochen". */
+    day: (value: string) => {
+      const current = new Date(now());
+      const days = Math.round(
+        (Date.parse(`${value}T00:00:00Z`) -
+          Date.UTC(current.getFullYear(), current.getMonth(), current.getDate())) /
+          86_400_000,
+      );
+      const [unit, size] = UNITS.find(([, length]) => Math.abs(days) * 24 * 3600 >= length) ?? UNITS[3]!;
+      return relative.format(Math.round((days * 24 * 3600) / size), unit);
+    },
   };
 }
 export type Formatter = ReturnType<typeof createFormatter>;

@@ -5,10 +5,9 @@
   "type": "module",
   "exports": {
     "./styles.css": "./src/styles.css",
-    "./*": [
-      "./src/*.ts",
-      "./src/*.tsx"
-    ]
+    "./app-tile": "./src/app-tile.tsx",
+    "./charts": "./src/charts.tsx",
+    "./*": "./src/*.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",

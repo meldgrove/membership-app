@@ -1,10 +1,10 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Locale } from "@membership/shared/dimensions";
 import type { LogCategory } from "@membership/shared/api/admin";
 import type { MemberRole } from "@membership/shared/roles";
 import { audit, type LogActor } from "../core/audit";
 import type { DbOrTx, Tx } from "../db/client";
-import { organizations, sessions, users } from "../db/schema";
+import { activityDays, organizations, runs, sessions, submissions, users } from "../db/schema";
 import { sendEmail } from "../email/enqueue";
 import { invitationEmail } from "../email/messages";
 import { AppError, conflict, notFound } from "../http/errors";
@@ -20,6 +20,11 @@ export async function lockOrganization(tx: Tx, id: string) {
   if (!row) throw notFound();
   return row;
 }
+
+const emailTaken = (addresses: string[]) =>
+  new AppError(409, "email_taken", "There is already an account with this email address", {
+    emails: addresses.join(", "),
+  });
 
 /** Creates the accounts and sends the invitations. All or none. */
 export async function invitePeople(tx: Tx, organization: Organization, people: Invitee[], by: By) {
@@ -38,10 +43,7 @@ export async function invitePeople(tx: Tx, organization: Organization, people: I
         sql`not (${users.organizationId} is null and ${users.adminRole} is not null)`,
       ),
     );
-  if (taken.length > 0)
-    throw new AppError(409, "email_taken", "There is already an account with this email address", {
-      emails: taken.map((row) => row.email).join(", "),
-    });
+  if (taken.length > 0) throw emailTaken(taken.map((row) => row.email));
   const members = await tx.$count(users, eq(users.organizationId, organization.id));
   if (members + unique.length > organization.seats) throw conflict("All seats are taken", "no_seats");
   for (const person of unique) {
@@ -53,10 +55,16 @@ export async function invitePeople(tx: Tx, organization: Organization, people: I
     const [user] = await tx
       .insert(users)
       .values({ ...values, email: person.email, name: person.name ?? "", locale: person.locale })
-      .onConflictDoUpdate({ target: users.email, set: values })
+      .onConflictDoUpdate({
+        target: users.email,
+        set: values,
+        // Another organization may have invited the same address since the check above.
+        setWhere: isNull(users.organizationId),
+      })
       .returning();
-    await sendInvitation(tx, user!, organization.name, by.actor);
-    await audit(tx, { ...by, action: "member.invited", organization, subject: user!.email });
+    if (!user) throw emailTaken([person.email]);
+    await sendInvitation(tx, user, organization.name, by.actor);
+    await audit(tx, { ...by, action: "member.invited", organization, subject: user.email });
   }
 }
 
@@ -131,6 +139,19 @@ export async function updateMember(
     });
 }
 
+/** Admins leave their organization but keep their accounts. Everything they did as members goes. */
+export async function detachAdmins(tx: Tx, organizationId: string, ids: string[]) {
+  if (ids.length === 0) return;
+  await tx.delete(submissions).where(inArray(submissions.userId, ids));
+  await tx.delete(activityDays).where(inArray(activityDays.userId, ids));
+  await tx.delete(sessions).where(inArray(sessions.userId, ids));
+  await tx
+    .update(runs)
+    .set({ ownerId: null })
+    .where(and(eq(runs.organizationId, organizationId), inArray(runs.ownerId, ids)));
+  await tx.update(users).set({ organizationId: null, role: "member" }).where(inArray(users.id, ids));
+}
+
 /**
  * Deletes the account with its answers, sessions and passkeys. Results of
  * closed rounds stay, because they hold no names. An admin keeps the account.
@@ -139,9 +160,7 @@ export async function removeMember(tx: Tx, userId: string, by: By, organizationI
   const { user, organization } = await findMember(tx, userId, organizationId);
   await requireOtherLead(tx, user);
   if (user.adminRole) {
-    await tx.execute(sql`delete from submissions where user_id = ${user.id}`);
-    await tx.update(users).set({ organizationId: null, role: "member" }).where(eq(users.id, user.id));
-    await tx.delete(sessions).where(eq(sessions.userId, user.id));
+    await detachAdmins(tx, organization.id, [user.id]);
   } else {
     await tx.delete(users).where(eq(users.id, user.id));
   }
