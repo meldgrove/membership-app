@@ -96,6 +96,7 @@ test("the admin app's settings and content are accessible", async ({ page }) => 
     ["/content/experiments", "Experimente"],
     ["/settings/admins", "Admins"],
     ["/settings/rounds", "Runden"],
+    ["/settings/integrations", "Integrationen"],
     ["/log", "Protokoll"],
     ["/profile", "Einstellungen"],
     ["/signed-out", "Du bist abgemeldet"],

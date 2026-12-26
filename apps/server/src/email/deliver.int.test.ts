@@ -7,8 +7,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { closeDb, getDb } from "../db/client";
 import { emails } from "../db/schema";
 import { resetDatabase } from "../test/helpers";
-import { deliverDue, setTransportForTests, smtpUrl } from "./deliver";
+import { deliverDue } from "./deliver";
 import { sendEmail } from "./enqueue";
+import { appMailer, setTransportForTests, smtpUrl } from "./mailer";
 import { signInCodeEmail } from "./messages";
 
 const transport = nodemailer.createTransport({ jsonTransport: true });
@@ -27,7 +28,7 @@ afterEach(() => {
   setTransportForTests(undefined);
 });
 
-it("refuses a production relay that cannot upgrade to TLS", async () => {
+it.each(["SMTP_URL", "the admin app"])("refuses a production relay from %s without TLS", async (source) => {
   const commands: string[] = [];
   await using relay = createServer((socket) => {
     socket.write("220 localhost ESMTP\r\n");
@@ -42,7 +43,19 @@ it("refuses a production relay that cannot upgrade to TLS", async () => {
   const address = relay.address();
   if (!address || typeof address === "string") throw new Error("No SMTP test port");
   const SMTP_URL = `smtp://127.0.0.1:${address.port}`;
-  const client = nodemailer.createTransport(smtpUrl({ NODE_ENV: "production", SMTP_URL }));
+  const settings = {
+    host: "127.0.0.1",
+    port: address.port,
+    security: "starttls",
+    user: "community",
+    password: "secret",
+    fromName: "",
+    fromEmail: "community@example.org",
+  } as const;
+  const client =
+    source === "SMTP_URL"
+      ? nodemailer.createTransport(smtpUrl({ NODE_ENV: "production", SMTP_URL }))
+      : appMailer(settings, "production").transport;
   await expect(client.verify()).rejects.toMatchObject({ code: "ETLS" });
   expect(commands).toEqual(["EHLO", "STARTTLS"]);
 });

@@ -344,6 +344,48 @@ export const settingsSchema = z.object({
 });
 export type Settings = z.infer<typeof settingsSchema>;
 
+// ---- Integrations (superadmin)
+
+export const MAIL_SECURITY = ["starttls", "tls"] as const;
+export type MailSecurity = (typeof MAIL_SECURITY)[number];
+
+// PUT /integrations/email: saves only after the mail server accepted a test email to the admin.
+// Answers EmailIntegration; 422 "password_needed", or a MAIL_ERRORS code
+export const emailSettingsSchema = z.object({
+  host: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(1)
+    .max(253)
+    .regex(/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/),
+  port: z.number().int().min(1).max(65535),
+  /** starttls: encryption after connecting, usually port 587; tls: from the start, usually 465. */
+  security: z.enum(MAIL_SECURITY),
+  /** Blank for a mail server without sign-in. */
+  user: z.string().trim().max(300),
+  /** Blank keeps the saved password, but only for the same mail server and user. */
+  password: z.string().max(1000),
+  fromName: z.string().trim().max(100),
+  fromEmail: emailSchema,
+});
+export type EmailSettings = z.infer<typeof emailSettingsSchema>;
+
+type EmailConnection = Pick<EmailSettings, "host" | "port" | "security" | "fromName" | "fromEmail">;
+// GET /integrations/email; DELETE goes back to the server's settings, after a test email like PUT
+export type EmailIntegration = {
+  /** What emails use now. "server" although `app` is set: the saved password cannot be read any more. */
+  active: "app" | "server";
+  /** From SMTP_URL and MAIL_FROM. */
+  server: EmailConnection;
+  /** Set in the admin app. The password never leaves the server. */
+  app: (EmailConnection & { user: string; hasPassword: boolean }) | null;
+};
+// POST /integrations/email/test: sends a test email to the admin with the active settings
+/** Why a test email could not be sent. */
+export const MAIL_ERRORS = ["mail_connection", "mail_tls", "mail_auth", "mail_refused"] as const;
+export type MailError = (typeof MAIL_ERRORS)[number];
+
 export type AdminRow = {
   id: string;
   name: string;

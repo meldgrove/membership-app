@@ -6,6 +6,7 @@ import analytics from "./admin/analytics";
 import content from "./admin/content";
 import dashboard from "./admin/dashboard";
 import inbox from "./admin/inbox";
+import integrations from "./admin/integrations";
 import log from "./admin/log";
 import members from "./admin/members";
 import organizations from "./admin/organizations";
@@ -46,5 +47,6 @@ export const ADMIN_MODULES: Hono<AdminEnv>[] = [
   log,
   content,
   settings,
+  integrations,
   admins,
 ];

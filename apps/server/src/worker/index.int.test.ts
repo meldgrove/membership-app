@@ -2,7 +2,7 @@ import nodemailer from "nodemailer";
 import { expect, it, vi } from "vitest";
 import { getDb } from "../db/client";
 import { emails } from "../db/schema";
-import { setTransportForTests } from "../email/deliver";
+import { setTransportForTests } from "../email/mailer";
 import { resetDatabase } from "../test/helpers";
 import { startWorker, type Stop } from "./index";
 

@@ -1,25 +1,11 @@
 import { and, asc, eq, isNotNull, lt, lte, sql } from "drizzle-orm";
-import nodemailer, { type Transporter } from "nodemailer";
-import { config, type Config } from "../config";
 import { getDb } from "../db/client";
 import { emails } from "../db/schema";
 import { logger } from "../logger";
+import { currentMailer } from "./mailer";
 
 /** Minutes to wait after the first, second, … failed attempt; then the email has failed. */
 const RETRY_MINUTES = [1, 5, 30, 120];
-
-let transport: Transporter | undefined;
-
-export function smtpUrl({ NODE_ENV, SMTP_URL }: Pick<Config, "NODE_ENV" | "SMTP_URL">): string {
-  if (NODE_ENV !== "production") return SMTP_URL;
-  // Sign-in codes must never fall back to plaintext if STARTTLS is unavailable.
-  const url = new URL(SMTP_URL);
-  url.searchParams.set("requireTLS", "true");
-  url.searchParams.set("tls.rejectUnauthorized", "true");
-  return url.href;
-}
-
-const smtp = () => (transport ??= nodemailer.createTransport(smtpUrl(config())));
 
 /** Sends one due email. Returns false when none is due. */
 async function deliverNext(): Promise<boolean> {
@@ -41,9 +27,10 @@ async function deliverNext(): Promise<boolean> {
       return true;
     }
     const attempts = email.attempts + 1;
+    const { transport, from } = await currentMailer(tx);
     try {
-      await smtp().sendMail({
-        from: config().MAIL_FROM,
+      await transport.sendMail({
+        from,
         to: email.recipient,
         subject: email.subject,
         text: email.text,
@@ -81,9 +68,4 @@ export async function pruneEmails() {
   await getDb()
     .delete(emails)
     .where(and(isNotNull(emails.sentAt), lt(emails.sentAt, sql`now() - interval '90 days'`)));
-}
-
-/** Tests only. */
-export function setTransportForTests(value: Transporter | undefined) {
-  transport = value;
 }

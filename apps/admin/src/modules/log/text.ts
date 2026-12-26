@@ -128,6 +128,14 @@ export const LOG_TEXTS: Record<LogAction, LocalizedText> = {
     de: "{who} hat die Einstellungen der Runden geändert",
     en: "{who} changed the round settings",
   },
+  "settings.email_updated": {
+    de: "{who} hat den E-Mail-Versand geändert: {what}",
+    en: "{who} changed how emails are sent: {what}",
+  },
+  "settings.email_reset": {
+    de: "{who} hat den E-Mail-Versand auf die Vorgabe des Servers zurückgesetzt",
+    en: "{who} reset how emails are sent to the server's default",
+  },
   "admin.added": {
     de: "{who} hat {what} Zugang zum Admin-Bereich gegeben",
     en: "{who} gave {what} access to the admin area",
