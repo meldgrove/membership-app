@@ -1,8 +1,13 @@
 import { config } from "../config";
 
+// The time zone is fixed for the process. Reuse the formatter across requests
+// and when checking every organization's dates in a scheduled job.
+let calendar: Intl.DateTimeFormat | undefined;
+
 /** Calendar dates are YYYY-MM-DD strings in TIME_ZONE. */
 export function today(now = new Date()): string {
-  return new Intl.DateTimeFormat("sv-SE", { timeZone: config().TIME_ZONE, dateStyle: "short" }).format(now);
+  calendar ??= new Intl.DateTimeFormat("sv-SE", { timeZone: config().TIME_ZONE, dateStyle: "short" });
+  return calendar.format(now);
 }
 
 export function addDays(date: string, days: number): string {

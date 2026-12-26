@@ -28,6 +28,7 @@ export class AnswerQueue {
   private pending = new Map<string, Answer>();
   private sending = new Set<string>();
   private failures = 0;
+  private paused = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private listeners = new Set<() => void>();
   private state: QueueState = { chosen: {}, unsaved: 0, retrying: false, refused: null };
@@ -49,12 +50,16 @@ export class AnswerQueue {
 
   /** Sends everything that is waiting, now. */
   sendAll = () => {
-    this.pause();
+    this.paused = false;
+    clearTimeout(this.timer);
     for (const statementId of this.pending.keys()) void this.send(statementId);
   };
 
   /** Stops trying again until the next `sendAll` or `choose`. */
-  pause = () => clearTimeout(this.timer);
+  pause = () => {
+    this.paused = true;
+    clearTimeout(this.timer);
+  };
 
   /** True once nothing is waiting; false when that takes longer than `milliseconds`. */
   settled(milliseconds: number): Promise<boolean> {
@@ -81,7 +86,7 @@ export class AnswerQueue {
       await this.save(statementId, value);
     } catch (error) {
       this.sending.delete(statementId);
-      this.fail(error);
+      if (!this.paused) this.fail(error);
       return;
     }
     this.sending.delete(statementId);
@@ -90,12 +95,14 @@ export class AnswerQueue {
     // Chosen again in the meantime: send that too.
     if (this.pending.get(statementId) === value) this.pending.delete(statementId);
     this.publish({ retrying: false });
+    // A reply after leaving must not send old choices over a later visit's edits.
+    if (this.paused) return;
     if (recovered) this.sendAll();
     else if (this.pending.has(statementId)) void this.send(statementId);
   }
 
   private fail(error: unknown) {
-    this.pause();
+    clearTimeout(this.timer);
     if (!isTemporary(error)) return this.publish({ retrying: false, refused: error });
     this.timer = setTimeout(this.sendAll, RETRY_DELAYS[Math.min(this.failures, RETRY_DELAYS.length - 1)]);
     this.failures += 1;

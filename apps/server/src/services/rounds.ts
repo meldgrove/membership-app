@@ -68,7 +68,11 @@ export async function roundSummaries(
     .from(rounds)
     .where(and(ofOrganization(organizationId), roundId ? eq(rounds.id, roundId) : undefined))
     .orderBy(desc(rounds.number));
-  return rows.map(({ round, answered }) => ({
+  return rows.map(({ round, answered }) => summarize(round, answered));
+}
+
+function summarize(round: Round, answered: number): RoundSummary {
+  return {
     id: round.id,
     number: round.number,
     status: round.closedAt ? "closed" : "open",
@@ -77,7 +81,7 @@ export async function roundSummaries(
     closedAt: round.closedAt?.toISOString() ?? null,
     answered,
     total: round.statements.length,
-  }));
+  };
 }
 
 export async function roundSummary(db: DbOrTx, round: { id: string; organizationId: string }) {
@@ -111,10 +115,12 @@ export async function questionnaire(
     .from(rounds)
     .where(and(eq(rounds.id, roundId), ofOrganization(organizationId)));
   if (!round) throw notFound();
+  // Another lead may be saving. Count the answers we actually return.
+  const given = await answersOf(db, round.id);
   return {
-    round: await roundSummary(db, round),
+    round: summarize(round, given.size),
     statements: round.statements,
-    answers: Object.fromEntries(await answersOf(db, round.id)),
+    answers: Object.fromEntries(given),
   };
 }
 

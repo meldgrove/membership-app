@@ -3,7 +3,7 @@ import { roundScore, weakestDimensions, type DimensionScores } from "@membership
 import type { ClosedRound, RunDetail } from "@membership/shared/api/member";
 import { config } from "../config";
 import type { DbOrTx } from "../db/client";
-import { closedRounds, focusOf, peerScores, toClosedRound } from "./results";
+import { averageScores, closedRounds, focusOf, toClosedRound } from "./results";
 import { runRows, toRun } from "./runs";
 
 export type ReportRun = Pick<
@@ -34,7 +34,7 @@ export async function reportData(
     organization: organization.name,
     round: toClosedRound(round),
     before: before ? toClosedRound(before) : null,
-    peers: await peerScores(db, organization.id),
+    peers: await averageScores(db, organization.id),
     focus: await focusOf(db, organization.id),
     runs: (await runRows(db, organization.id)).map((row) => ({
       ...toRun(row),

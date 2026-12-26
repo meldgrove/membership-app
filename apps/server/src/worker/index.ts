@@ -24,7 +24,9 @@ export function startWorker(): Stop {
   let listener: pg.PoolClient | undefined;
 
   const listen = async () => {
-    if (listener || signal.aborted) return;
+    // LISTEN keeps a connection for the worker's lifetime. With only one,
+    // rely on polling so jobs, delivery and web requests can use it.
+    if (listener || signal.aborted || config().DATABASE_POOL_SIZE === 1) return;
     const client = await getPool().connect();
     const drop = () => {
       if (listener !== client) return;

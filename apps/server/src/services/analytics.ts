@@ -1,10 +1,10 @@
 import { sql } from "drizzle-orm";
 import type { AdminDashboard, Analytics, Kpi } from "@membership/shared/api/admin";
-import { peerAverage, scoresOf, type RoundResults } from "@membership/shared/scoring";
 import { config } from "../config";
 import { addDays, addMonths, today } from "../core/dates";
 import type { DbOrTx } from "../db/client";
 import { isActive } from "./organizations";
+import { averageScores } from "./results";
 import { answeredIn } from "./rounds";
 
 /*
@@ -169,16 +169,6 @@ const outcomes = (db: DbOrTx) =>
     from runs`,
   );
 
-/** The newest results of every active organization. */
-async function averageScores(db: DbOrTx): Promise<Analytics["scores"]> {
-  const { rows } = await db.execute<{ results: RoundResults }>(sql`
-    select distinct on (r.organization_id) r.results
-    from rounds r join organizations o on o.id = r.organization_id
-    where r.closed_at is not null and ${isActive(today())}
-    order by r.organization_id, r.number desc`);
-  return peerAverage(rows.map((row) => scoresOf(row.results)));
-}
-
 const passkeyUse = (db: DbOrTx) =>
   one<Analytics["passkeys"]>(
     db,
@@ -212,7 +202,7 @@ export async function analytics(db: DbOrTx, months: 3 | 6 | 12): Promise<Analyti
     weekly(db, months === 3 ? 13 : 26),
     funnel(db),
     outcomes(db),
-    averageScores(db),
+    averageScores(db, null),
     passkeyUse(db),
     engagement(db),
   ]);
