@@ -7,7 +7,7 @@ import { organizations, rounds } from "../db/schema";
 import { sendEmail } from "../email/enqueue";
 import { logger } from "../logger";
 import { roundReminderEmail } from "./round-emails";
-import { emailRecipients, lockOpenRound, nextRoundDay, openRound } from "./rounds";
+import { emailRecipients, lockActiveOrganization, lockOpenRound, roundIsDue, openRound } from "./rounds";
 
 const REMIND_DAYS = 3;
 
@@ -42,23 +42,15 @@ export async function openDueRounds() {
     .from(rounds)
     .innerJoin(organizations, eq(organizations.id, rounds.organizationId))
     .orderBy(rounds.organizationId, desc(rounds.number));
-  const isDue = ({ closedAt }: { closedAt: Date | null }) =>
-    closedAt !== null && nextRoundDay(closedAt, roundEveryMonths) <= today();
   await forEach(
     "open-rounds",
     newest
-      .filter((row) => isDue(row) && organizationState(row.organization) === "active")
+      .filter(
+        (row) =>
+          roundIsDue(row.closedAt, roundEveryMonths) && organizationState(row.organization) === "active",
+      )
       .map((row) => row.organization.id),
-    async (tx, organizationId) => {
-      const organization = await lockActive(tx, organizationId);
-      const [latest] = await tx
-        .select()
-        .from(rounds)
-        .where(eq(rounds.organizationId, organizationId))
-        .orderBy(desc(rounds.number))
-        .limit(1);
-      if (organization && latest && isDue(latest)) await openRound(tx, organizationId);
-    },
+    (tx, organizationId) => openRound(tx, organizationId),
   );
 }
 
@@ -76,7 +68,7 @@ export async function remindRounds() {
     async (tx, organizationId) => {
       const round = await lockOpenRound(tx, organizationId);
       if (!round || round.remindedAt || round.dueOn > addDays(today(), REMIND_DAYS)) return;
-      const organization = await lockActive(tx, organizationId);
+      const organization = await lockActiveOrganization(tx, organizationId);
       if (!organization) return;
       for (const person of await emailRecipients(tx, organizationId, "lead"))
         await sendEmail(
@@ -87,14 +79,4 @@ export async function remindRounds() {
       await tx.update(rounds).set({ remindedAt: new Date() }).where(eq(rounds.id, round.id));
     },
   );
-}
-
-/** Locks an organization if its membership is active. */
-async function lockActive(tx: Tx, organizationId: string) {
-  const [row] = await tx
-    .select()
-    .from(organizations)
-    .where(eq(organizations.id, organizationId))
-    .for("update");
-  return row && organizationState(row) === "active" ? row : undefined;
 }

@@ -15,6 +15,7 @@ import {
   member,
   memberCookie,
   resetDatabase,
+  waitForLockWaiter,
 } from "../../test/helpers";
 
 beforeEach(async () => {
@@ -310,6 +311,43 @@ describe("the jobs", () => {
     expect(second).toMatchObject([{ organizationId: due.organization.id, dueOn: addDays(today(), 10) }]);
     const { body } = await member("GET", "/api/v1/rounds", { cookie: soon.lead.cookie });
     expect(body.nextRoundOn).toBe(addMonths(addDays(today(), -5), 2));
+  });
+
+  it("use the current interval if it changes while the worker waits", async () => {
+    const { organization, lead } = await team(1);
+    await closedOn(await finish(lead), addMonths(today(), -4));
+    let job!: Promise<void>;
+    await getDb().transaction(async (tx) => {
+      await tx.select().from(organizations).where(eq(organizations.id, organization.id)).for("update");
+      job = openDueRounds();
+      await waitForLockWaiter(tx);
+      await putSettings(tx, { roundEveryMonths: 6, roundDays: 21 });
+    });
+    await job;
+    expect(await rounded(organization.id)).toBe(1);
+    expect(await emailsOf("round_opened")).toEqual([]);
+    // A lead can still start early.
+    expect((await roundOf(await open(lead))).number).toBe(2);
+  });
+
+  it("open once and email the right leads when a lead and the worker start together", async () => {
+    const { organization, lead } = await team(1);
+    await closedOn(await finish(lead), addMonths(today(), -4));
+    const other = await person(organization.id, "lead");
+    const [manual] = await Promise.all([
+      member("POST", "/api/v1/rounds", { cookie: lead.cookie }),
+      openDueRounds(),
+    ]);
+    expect([201, 409]).toContain(manual.status);
+    const byLead = manual.status === 201;
+    if (!byLead) expect(manual.body.error.code).toBe("round_open");
+    expect(await rounded(organization.id)).toBe(2);
+    const recipients = byLead ? [other.id] : [other.id, lead.id];
+    expect((await emailsOf("round_opened")).sort()).toEqual(recipients.sort());
+    const log = await getDb().select().from(auditLog).where(eq(auditLog.action, "round.opened"));
+    expect(log.filter((entry) => entry.subject === "#2")).toMatchObject([
+      { category: byLead ? "member" : "system", actorId: byLead ? lead.id : null },
+    ]);
   });
 
   it("count from the end of a round, however long it was open", async () => {

@@ -1,5 +1,5 @@
-import { eq, sql } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { eq } from "drizzle-orm";
+import { beforeEach, describe, expect, it } from "vitest";
 import { addDays, today } from "../../core/dates";
 import { getDb } from "../../db/client";
 import {
@@ -19,6 +19,7 @@ import {
   member,
   memberCookie,
   resetDatabase,
+  waitForLockWaiter,
 } from "../../test/helpers";
 import { closedRound, createRun, openRound, signIn } from "./test-data";
 
@@ -210,12 +211,7 @@ describe("members", () => {
     await getDb().transaction(async (tx) => {
       await tx.select().from(organizations).where(eq(organizations.id, organization.id)).for("update");
       demote = api("PATCH", `/members/${person.id}`, { role: "member" });
-      // Hold the first change open until the second one is waiting for it.
-      await vi.waitFor(async () => {
-        const { rows } = await tx.execute(sql`
-          select 1 from pg_locks where not granted and pg_backend_pid() = any(pg_blocking_pids(pid))`);
-        expect(rows).toHaveLength(1);
-      });
+      await waitForLockWaiter(tx);
       await tx.update(users).set({ role: "lead" }).where(eq(users.id, person.id));
       await tx.update(users).set({ role: "member" }).where(eq(users.id, previous.id));
     });
