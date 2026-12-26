@@ -21,7 +21,7 @@
     "@membership/shared": "*",
     "better-auth": "1.7.29",
     "drizzle-orm": "0.45.4",
-    "hono": "4.13.18",
+    "hono": "4.13.28",
     "nodemailer": "10.5.0",
     "pdfkit": "0.21.0",
     "pg": "8.23.1",

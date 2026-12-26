@@ -4,7 +4,7 @@ import type { AdminRole } from "@membership/shared/roles";
 import type { z } from "zod";
 import { audit, type LogActor } from "../core/audit";
 import type { DbOrTx, Tx } from "../db/client";
-import { adminSessions, inboxItems, passkeys, users } from "../db/schema";
+import { adminHandoffs, adminSessions, inboxItems, passkeys, users } from "../db/schema";
 import { sendEmail } from "../email/enqueue";
 import { adminInvitationEmail } from "../email/messages";
 import { conflict, notFound } from "../http/errors";
@@ -99,6 +99,8 @@ export async function removeAdmin(tx: Tx, id: string, actor: LogActor) {
     .update(users)
     .set({ adminRole: null, updatedAt: sql`now()` })
     .where(eq(users.id, id));
+  // Reinstating the role must not revive an unfinished sign-in.
+  await tx.delete(adminHandoffs).where(eq(adminHandoffs.userId, id));
   await tx.delete(adminSessions).where(eq(adminSessions.userId, id));
   await tx.update(inboxItems).set({ assigneeId: null }).where(eq(inboxItems.assigneeId, id));
 }

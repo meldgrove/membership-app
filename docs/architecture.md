@@ -26,7 +26,8 @@ or `migrate`. `cli` is the operator command.
 **Two apps, one server, told apart by host.** `src/http/app.ts` looks at the
 `Host` header. The admin API exists only on `ADMIN_URL`, the member API only on
 `APP_URL`; any other host gets the answer 421. Two hosts mean two origins: the
-browser keeps cookies, storage and scripts of the two apps apart. One server
+browser keeps cookies, storage and scripts of the two apps apart. The hostnames
+must differ because browsers share cookies across ports. One server
 means one deployment and one set of rules.
 
 ## Signing in
@@ -34,8 +35,9 @@ means one deployment and one set of rules.
 There are no passwords and no sign-up. An account begins with an invitation or
 with `cli create-superadmin`.
 
-- **Code by email**: six digits, valid for 10 minutes, three attempts. An
-  unknown address gets the same answer as a known one, but no email.
+- **Code by email**: six digits in the message body, valid for 10 minutes,
+  three attempts. An unknown address gets the same answer as a known one, but
+  no email.
 - **Passkey**: optional for members, required for the admin app.
 
 **The admin app has no sign-in of its own.** Passkeys belong to one domain, so
@@ -48,14 +50,21 @@ everyone signs in on the membership app:
    passkey yet signs in with a code and creates one first.
 3. The membership app sends the browser back with a **one-time code**: valid for
    60 seconds, stored as a hash, bound to the `state`.
-4. The admin app exchanges it for a session of its own, for 12 hours. The role
-   is read again on every request, so removing an admin applies at once.
+4. The admin app exchanges it for a session of its own, for 12 hours. Removing
+   an admin revokes both pending codes and sessions. The server checks the role
+   again on every request.
+
+Both apps require their own `Origin` header for POST, PUT, PATCH and DELETE
+requests. After sign-in, each app accepts only a return path within that app.
+The browser sends only the origin as a referrer, keeping invitation addresses
+and sign-in details out of that header.
 
 The two apps share no cookie. The membership session (30 days) opens nothing in
 the admin app, and a fault in one app does not open the other. In production,
 the admin cookies carry the `__Host-` prefix, which ties them to their exact
-host. An admin who has a passkey can add or remove passkeys only after signing
-in with one, so access to the mailbox is not enough to take over the account.
+host. An admin who has a passkey can add, rename or remove passkeys only after
+signing in with one, so access to the mailbox is not enough to take over the
+account.
 
 ## Who sees what
 
@@ -105,8 +114,9 @@ A membership that is paused or has ended is read-only.
 The worker checks the `emails` table every five seconds. With at least two
 database connections, a new row also wakes it right away. It retries temporary
 failures up to four times over about two and a half hours and deletes the text
-after sending. Every ten minutes it runs these jobs (`worker/jobs.ts`), each
-safe to run at any time and more than once:
+after sending. For sign-in codes it stops retrying and clears the text as soon
+as it sees the code has expired. Every ten minutes it runs these jobs
+(`worker/jobs.ts`), each safe to run at any time and more than once:
 
 | Job                | What it does                                                           |
 | ------------------ | ---------------------------------------------------------------------- |

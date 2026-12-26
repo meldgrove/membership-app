@@ -1,10 +1,13 @@
+import { once } from "node:events";
+import { createServer } from "node:net";
+import { createInterface } from "node:readline";
 import { eq } from "drizzle-orm";
 import nodemailer from "nodemailer";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { closeDb, getDb } from "../db/client";
 import { emails } from "../db/schema";
 import { resetDatabase } from "../test/helpers";
-import { deliverDue, setTransportForTests } from "./deliver";
+import { deliverDue, setTransportForTests, smtpUrl } from "./deliver";
 import { sendEmail } from "./enqueue";
 import { signInCodeEmail } from "./messages";
 
@@ -22,6 +25,26 @@ beforeEach(async () => {
 afterEach(() => {
   send.mockReset();
   setTransportForTests(undefined);
+});
+
+it("refuses a production relay that cannot upgrade to TLS", async () => {
+  const commands: string[] = [];
+  await using relay = createServer((socket) => {
+    socket.write("220 localhost ESMTP\r\n");
+    createInterface({ input: socket }).on("line", (line) => {
+      const command = line.split(" ")[0]!;
+      commands.push(command);
+      socket.write(command === "EHLO" ? "250 localhost\r\n" : "502 unavailable\r\n");
+    });
+  });
+  relay.listen(0, "127.0.0.1");
+  await once(relay, "listening");
+  const address = relay.address();
+  if (!address || typeof address === "string") throw new Error("No SMTP test port");
+  const SMTP_URL = `smtp://127.0.0.1:${address.port}`;
+  const client = nodemailer.createTransport(smtpUrl({ NODE_ENV: "production", SMTP_URL }));
+  await expect(client.verify()).rejects.toMatchObject({ code: "ETLS" });
+  expect(commands).toEqual(["EHLO", "STARTTLS"]);
 });
 
 it("skips a busy email and picks it up once after the other worker rolls back", async () => {
@@ -75,6 +98,16 @@ it("stops after four retries and clears the code", async () => {
   }
   expect(await deliverDue()).toBe(1);
   expect(await getDb().select().from(emails)).toMatchObject([{ status: "failed", attempts: 5, ...cleared }]);
+});
+
+it("schedules cleanup at code expiry when the retry would be later", async () => {
+  const expiresAt = new Date(Date.now() + 30_000);
+  await sendEmail(getDb(), person, { ...code, expiresAt });
+  send.mockRejectedValueOnce({ responseCode: 451, message: "try later" });
+  expect(await deliverDue()).toBe(1);
+  expect(await getDb().select().from(emails)).toMatchObject([
+    { status: "queued", attempts: 1, nextAttemptAt: expiresAt },
+  ]);
 });
 
 it("never sends an expired code or retries a permanent rejection", async () => {

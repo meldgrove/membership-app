@@ -38,10 +38,14 @@ function baseApp<E extends Env & AnyEnv>(name: "member" | "admin") {
         connectSrc: ["'self'"],
         formAction: ["'self'"],
         frameAncestors: ["'none'"],
-        baseUri: ["'self'"],
+        frameSrc: ["'none'"],
+        baseUri: ["'none'"],
         objectSrc: ["'none'"],
       },
-      referrerPolicy: "strict-origin-when-cross-origin",
+      // Keep invitation addresses and sign-in state out of same-origin referrers too.
+      referrerPolicy: "strict-origin",
+      xFrameOptions: "DENY",
+      permissionsPolicy: { camera: false, microphone: false, geolocation: false },
       crossOriginEmbedderPolicy: false,
     }),
   );
@@ -78,6 +82,7 @@ const notFoundRoute = { error: { code: "not_found", message: "Not found" } };
 
 function memberApp() {
   const app = baseApp<MemberEnv>("member");
+  const ownOrigin = sameOrigin(() => config().APP_URL) as unknown as MiddlewareHandler<MemberEnv>;
   const authHandler: MiddlewareHandler<MemberEnv> = async (c) => {
     // Replace any client-supplied value with the address the app trusts.
     const headers = new Headers(c.req.raw.headers);
@@ -91,17 +96,14 @@ function memberApp() {
       return c.json({ code: "INVALID_OTP", message: "This code is not valid" }, 400);
     return response;
   };
-  for (const [method, route] of AUTH_ROUTES) app.on(method, `/api/auth${route}`, authHandler);
+  // Apply the same origin check even before the browser has a session cookie.
+  for (const [method, route] of AUTH_ROUTES) app.on(method, `/api/auth${route}`, ownOrigin, authHandler);
 
   const api = new Hono<MemberEnv>();
-  api.use(
-    "*",
-    sameOrigin(() => config().APP_URL) as unknown as MiddlewareHandler<MemberEnv>,
-    async (c, next) => {
-      c.set("person", await resolvePerson(c.req.raw.headers));
-      await next();
-    },
-  );
+  api.use("*", ownOrigin, async (c, next) => {
+    c.set("person", await resolvePerson(c.req.raw.headers));
+    await next();
+  });
   for (const module of MEMBER_MODULES) api.route("/", module);
   app.route("/api/v1", api);
   app.all("/api/*", (c) => c.json(notFoundRoute, 404));

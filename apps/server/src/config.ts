@@ -55,8 +55,13 @@ const schema = z
     WORKER_HEARTBEAT_FILE: optional(z.string()),
   })
   .superRefine((value, ctx) => {
-    if (new URL(value.APP_URL).host === new URL(value.ADMIN_URL).host)
-      ctx.addIssue({ code: "custom", path: ["ADMIN_URL"], message: "must be another host than APP_URL" });
+    // Cookies are shared across ports on the same hostname.
+    if (new URL(value.APP_URL).hostname === new URL(value.ADMIN_URL).hostname)
+      ctx.addIssue({
+        code: "custom",
+        path: ["ADMIN_URL"],
+        message: "must have a different hostname from APP_URL",
+      });
     if (value.NODE_ENV !== "production") return;
     if (value.AUTH_SECRET.startsWith("development-only"))
       ctx.addIssue({ code: "custom", path: ["AUTH_SECRET"], message: "is the example value" });
