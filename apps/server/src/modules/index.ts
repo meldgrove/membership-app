@@ -14,6 +14,7 @@ import adminSupport from "./admin/support";
 import account from "./member/account";
 import experiments from "./member/experiments";
 import home from "./member/home";
+import passkeys from "./member/passkeys";
 import results from "./member/results";
 import rounds from "./member/rounds";
 import runs from "./member/runs";
@@ -23,6 +24,7 @@ import team from "./member/team";
 /** Routers of the membership app, below /api/v1. */
 export const MEMBER_MODULES: Hono<MemberEnv>[] = [
   account,
+  passkeys,
   home,
   rounds,
   results,

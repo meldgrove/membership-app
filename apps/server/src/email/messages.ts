@@ -25,6 +25,26 @@ export function signInCodeEmail(locale: Locale, code: string): Email {
       };
 }
 
+/** For a change to the passkeys. The same kind of email as a sign-in code: same limit, same care. */
+export function confirmationCodeEmail(locale: Locale, code: string): Email {
+  const { APP_NAME } = config();
+  return locale === "de"
+    ? {
+        kind: "sign_in_code",
+        subject: `Dein Bestätigungscode für ${APP_NAME}`,
+        paragraphs: [`Mit diesem Code bestätigst du eine Änderung an deinen Passkeys bei ${APP_NAME}:`],
+        code,
+        note: "Der Code gilt 10 Minuten. Gib ihn nie weiter. Du wolltest nichts ändern? Dann ist jemand in deinem Konto angemeldet: Schreib uns.",
+      }
+    : {
+        kind: "sign_in_code",
+        subject: `Your confirmation code for ${APP_NAME}`,
+        paragraphs: [`Use this code to confirm a change to your passkeys at ${APP_NAME}:`],
+        code,
+        note: "The code works for 10 minutes. Never share it. If you did not want to change anything, someone is signed in to your account: write to us.",
+      };
+}
+
 /** An invitation carries no secret: signing in with a code from the invited address accepts it. */
 export function invitationEmail(
   locale: Locale,

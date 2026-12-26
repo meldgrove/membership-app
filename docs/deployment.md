@@ -155,8 +155,9 @@ membership app.
   `ADMIN_URL`, or the proxy changes the `Host` header.
 - No email arrives: look for `email not sent` in the worker's log. The reason is
   in the database column `emails.last_error`.
-- An admin lost every passkey: delete them in the database. The person then
-  signs in with a code by email and creates a new one:
+- An admin lost every passkey: a backup code brings them back in. Without one,
+  make sure that it is really this person, then delete the passkeys in the
+  database. The person signs in with a code by email and creates a new one:
 
   ```sh
   docker compose exec postgres psql -U membership -c \

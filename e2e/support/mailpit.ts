@@ -24,6 +24,6 @@ export async function newestEmail(address: string, subject: RegExp = /./): Promi
 }
 
 export async function newestCode(address: string): Promise<string> {
-  const mail = await newestEmail(address, /Anmeldecode|sign-in code/);
+  const mail = await newestEmail(address, /Anmeldecode|Bestätigungscode|sign-in code|confirmation code/);
   return /^\d{6}$/m.exec(mail.Text)![0];
 }

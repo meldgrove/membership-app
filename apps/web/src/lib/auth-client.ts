@@ -10,6 +10,13 @@ export const authClient = createAuthClient({
 
 export type AuthError = { status: number; code?: string; message?: string };
 
+/** A failed call of the auth client, or of the browser when it was asked for a passkey. */
+export class AuthFailure extends Error {
+  constructor(override readonly cause: AuthError) {
+    super(cause.message);
+  }
+}
+
 export const passkeysSupported = () => "PublicKeyCredential" in window;
 
 /** The browser reported it, not the server: the person closed the dialog, or it timed out. */

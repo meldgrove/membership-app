@@ -42,6 +42,16 @@ export const LOG_TEXTS: Record<LogAction, LocalizedText> = {
     de: "{who} hat sich im Admin-Bereich angemeldet",
     en: "{who} signed in to the admin area",
   },
+  "passkey.added": { de: "{who} hat einen Passkey hinzugefügt", en: "{who} added a passkey" },
+  "passkey.removed": { de: "{who} hat einen Passkey entfernt", en: "{who} removed a passkey" },
+  "backup_codes.created": {
+    de: "{who} hat neue Backup-Codes erstellt",
+    en: "{who} created new backup codes",
+  },
+  "backup_codes.used": {
+    de: "{who} hat einen Backup-Code benutzt",
+    en: "{who} used a backup code",
+  },
   "round.opened": { de: "{who} hat Runde {what} gestartet", en: "{who} opened round {what}" },
   "round.closed": { de: "{who} hat Runde {what} beendet", en: "{who} closed round {what}" },
   "focus.changed": {

@@ -62,9 +62,35 @@ and sign-in details out of that header.
 The two apps share no cookie. The membership session (30 days) opens nothing in
 the admin app, and a fault in one app does not open the other. In production,
 the admin cookies carry the `__Host-` prefix, which ties them to their exact
-host. An admin who has a passkey can add, rename or remove passkeys only after
-signing in with one, so access to the mailbox is not enough to take over the
-account.
+host.
+
+### Changing passkeys
+
+An account can have up to 10 passkeys, on devices or hardware keys. Adding,
+renaming or removing one, and creating backup codes, needs a **confirmation**
+inside the app, however the session began (`auth/confirmation.ts`). It belongs
+to one session, is valid for five minutes and allows one change.
+
+| Who                    | Confirms with                         |
+| ---------------------- | ------------------------------------- |
+| Has a passkey          | One of their passkeys                 |
+| Member without it here | A code by email                       |
+| Admin without it here  | A code by email **and** a backup code |
+| Has no passkey yet     | A code by email                       |
+
+The settings always ask. Only the way into the admin app lets someone who has no
+passkey yet, and signed in less than ten minutes ago, create the first one
+without a second code.
+
+Access to the mailbox is therefore not enough to take over an admin's account.
+A code by email that signs in is not the same as one that confirms.
+
+**Backup codes** are for admins with a passkey: ten codes, each valid once,
+stored as hashes and shown only when they are created. A new set replaces the
+old one. They do not open the admin app; they allow creating a new passkey,
+which does. Members need none, because a code by email always signs them in.
+
+**Testing** a passkey checks its answer on the server and changes nothing.
 
 ## Who sees what
 

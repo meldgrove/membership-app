@@ -19,6 +19,7 @@ import { Section } from "@/components/parts";
 import { common, useErrorToast } from "@/lib/common";
 import { focusField } from "@/lib/focus-field";
 import { useUpdateMe } from "./api";
+import { BackupCodesSection } from "./backup-codes-section";
 import { messages } from "./messages";
 import { PasskeysSection } from "./passkeys-section";
 
@@ -133,6 +134,7 @@ export function SettingsPage() {
     <AppPage narrow title={t("title")}>
       <ProfileSection />
       <PasskeysSection />
+      <BackupCodesSection />
       {me.organization ? <RemindersSection /> : null}
       <AppearanceCard value={theme} onChange={setTheme} />
       <KeyboardShortcutsCard />

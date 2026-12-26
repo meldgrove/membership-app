@@ -27,6 +27,8 @@ export type Me = {
   /** How this session began. The admin app needs a passkey. */
   signedInWith: "email" | "passkey";
   passkeys: number;
+  /** Backup codes not used yet. */
+  backupCodes: number;
   /** Null for admins without an organization. */
   organization: {
     id: string;
@@ -50,6 +52,44 @@ export const updateMeSchema = z
 // 403 "passkey_required" unless this session began with a passkey in the last ten minutes.
 export const adminHandoffSchema = z.object({ state: z.string().regex(/^[\w-]{20,100}$/) });
 export type AdminHandoff = { url: string };
+
+// ---- Passkeys (docs/architecture.md#changing-passkeys)
+// Adding, renaming and removing one is part of the sign-in library, below /api/auth/passkey.
+// Each change needs a confirmation of its own (error code CONFIRMATION_REQUIRED).
+
+/** Passkeys and hardware keys per account. */
+export const MAX_PASSKEYS = 10;
+/** Codes in a new set of backup codes. */
+export const BACKUP_CODES = 10;
+
+/** An admin without a passkey at hand needs a backup code besides the code by email. */
+export const needsBackupCode = (person: { adminRole: AdminRole | null; passkeys: number }) =>
+  person.adminRole !== null && person.passkeys > 0;
+
+// POST /passkeys/challenge: what the browser needs to ask for a passkey, any or a certain one.
+export const passkeyChallengeSchema = z.object({ passkeyId: idSchema.optional() });
+/** The browser's answer. The server checks the rest of it with the passkey's public key. */
+export const passkeyAnswerSchema = z.looseObject({ id: z.string().min(1).max(2000) });
+// POST /passkeys/:id/test: only checks that the passkey works.
+export const testPasskeySchema = z.object({ answer: passkeyAnswerSchema });
+
+// POST /confirmation/code: sends a code by email to the signed-in person.
+// POST /confirmation: allows one change to the passkeys or backup codes in the next five minutes.
+export const confirmSchema = z.union([
+  z.object({ answer: passkeyAnswerSchema }),
+  z.object({
+    code: z.string().regex(/^\d{6}$/),
+    /** People may type it with or without dashes, spaces and capitals. */
+    backupCode: z
+      .string()
+      .max(100)
+      .transform((value) => value.toLowerCase().replace(/[^a-z0-9]/g, ""))
+      .optional(),
+  }),
+]);
+
+// POST /backup-codes: a new set, for admins with a passkey. The old codes stop working.
+export type BackupCodes = { codes: string[] };
 
 // ---- Rounds and the questionnaire
 

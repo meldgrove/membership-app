@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { z } from "zod";
-import type { Me, updateMeSchema } from "@membership/shared/api/member";
+import type { BackupCodes, Me, updateMeSchema } from "@membership/shared/api/member";
 import { api } from "@membership/client/api";
 import { meQuery } from "@/app/me";
-import { authClient, type AuthError } from "@/lib/auth-client";
+import { authClient, AuthFailure, type AuthError } from "@/lib/auth-client";
 
 export function useUpdateMe() {
   const client = useQueryClient();
@@ -13,18 +13,14 @@ export function useUpdateMe() {
   });
 }
 
-/** A failed call of the auth client, thrown so that queries and mutations see it. */
-export class AuthFailure extends Error {
-  constructor(override readonly cause: AuthError) {
-    super(cause.message);
-  }
-}
-
+/** The result of a call of the auth client; its error is thrown, so that queries and mutations see it. */
 export async function unwrap<T>(call: PromiseLike<{ data: T | null; error: unknown }>): Promise<T> {
   const { data, error } = await call;
   if (error) throw new AuthFailure(error as AuthError);
   return data as T;
 }
+
+export const createBackupCodes = () => api.post<BackupCodes>("/backup-codes");
 
 export type Passkey = { id: string; name?: string; createdAt: Date | string };
 

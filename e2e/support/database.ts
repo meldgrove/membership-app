@@ -65,6 +65,21 @@ export async function addOpenRound(organizationId: string, value?: number): Prom
   return statements;
 }
 
+/** A passkey on a device that is gone, and one backup code. Returns the code. */
+export async function addLostPasskey(person: TestPerson): Promise<string> {
+  await pool.query(
+    `insert into passkeys (name, user_id, credential_id, public_key, counter, device_type, backed_up)
+     values ('Altes Handy', $1, $2, 'none', 0, 'singleDevice', false)`,
+    [person.id, randomBytes(16).toString("base64url")],
+  );
+  const code = "abcdefghjkmnpqrs";
+  await pool.query("insert into backup_codes (user_id, code_hash) values ($1, $2)", [
+    person.id,
+    createHash("sha256").update(code).digest("hex"),
+  ]);
+  return code.match(/.{4}/g)!.join("-");
+}
+
 /** A session of the admin app, for tests that are not about signing in. Returns the cookie's value. */
 export async function addAdminSession(person: TestPerson): Promise<string> {
   const token = randomBytes(32).toString("base64url");

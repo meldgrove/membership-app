@@ -127,6 +127,47 @@ export const passkeys = pgTable(
   (table) => [index("idx_passkeys_user").on(table.userId)],
 );
 
+/**
+ * What a session has proven for a change to the passkeys (auth/confirmation.ts):
+ * the open question to a passkey, the open code by email, and the result.
+ */
+export const sessionChecks = pgTable(
+  "session_checks",
+  {
+    sessionId: uuid("session_id")
+      .primaryKey()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    challenge: text("challenge"),
+    challengeExpiresAt: at("challenge_expires_at"),
+    /** A keyed hash; six digits alone would be easy to guess from a plain one. */
+    codeHash: text("code_hash"),
+    codeAttempts: integer("code_attempts").notNull().default(0),
+    codeExpiresAt: at("code_expires_at"),
+    confirmedWith: text("confirmed_with").$type<"passkey" | "email" | "backup_code">(),
+    /** Null again once a change has used the confirmation. */
+    confirmedUntil: at("confirmed_until"),
+  },
+  (table) => [
+    check(
+      "session_checks_confirmed_with",
+      sql`${table.confirmedWith} in ('passkey', 'email', 'backup_code')`,
+    ),
+  ],
+);
+
+/** An admin's way back without a passkey. A used code is deleted. */
+export const backupCodes = pgTable(
+  "backup_codes",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** SHA-256; the code itself is random and long enough. */
+    codeHash: text("code_hash").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.codeHash] })],
+);
+
 export const authRateLimits = pgTable("auth_rate_limits", {
   id: uuid("id").primaryKey().defaultRandom(),
   key: text("key").notNull().unique(),

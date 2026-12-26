@@ -23,6 +23,11 @@ const messages = defineMessages({
     run_finished: "Dieses Experiment ist schon beendet.",
     already_running: "Dieses Experiment läuft bei euch schon.",
     too_many: "Zu viele Versuche. Warte kurz.",
+    passkey_failed: "Dieser Passkey hat nicht funktioniert. Versuche es noch einmal.",
+    code_wrong: "Dieser Code stimmt nicht. Prüfe die Ziffern.",
+    code_used_up: "Dieser Code gilt nicht mehr. Lass dir einen neuen schicken.",
+    backup_code_wrong: "Dieser Backup-Code stimmt nicht, oder du hast ihn schon benutzt.",
+    confirmation_required: "Deine Bestätigung ist abgelaufen. Bestätige noch einmal, dass du es bist.",
   },
   en: {
     unknown: "Something went wrong. Try again.",
@@ -43,6 +48,11 @@ const messages = defineMessages({
     run_finished: "This experiment has already ended.",
     already_running: "You are already running this experiment.",
     too_many: "Too many attempts. Wait a moment.",
+    passkey_failed: "This passkey did not work. Try again.",
+    code_wrong: "This code is wrong. Check the digits.",
+    code_used_up: "This code no longer works. Ask for a new one.",
+    backup_code_wrong: "This backup code is wrong, or you have used it before.",
+    confirmation_required: "Your confirmation has expired. Confirm again that it is you.",
   },
 });
 

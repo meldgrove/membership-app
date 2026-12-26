@@ -28,7 +28,8 @@ export async function signInAdmin(page: Page, admin: TestPerson) {
 /**
  * A passkey device that belongs to this page and always agrees. It would agree
  * to the suggestions in the email field too, before a test can press the
- * button, so the page is told that the browser has none.
+ * button, so the page is told that the browser has none. Returns a function
+ * that takes the device away, passkeys included.
  */
 export async function addPasskeyDevice(page: Page) {
   await page.addInitScript(() => {
@@ -36,7 +37,7 @@ export async function addPasskeyDevice(page: Page) {
   });
   const devtools = await page.context().newCDPSession(page);
   await devtools.send("WebAuthn.enable");
-  await devtools.send("WebAuthn.addVirtualAuthenticator", {
+  const { authenticatorId } = await devtools.send("WebAuthn.addVirtualAuthenticator", {
     options: {
       protocol: "ctap2",
       transport: "internal",
@@ -46,4 +47,5 @@ export async function addPasskeyDevice(page: Page) {
       automaticPresenceSimulation: true,
     },
   });
+  return () => devtools.send("WebAuthn.removeVirtualAuthenticator", { authenticatorId });
 }

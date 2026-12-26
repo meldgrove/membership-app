@@ -1,7 +1,7 @@
 import { desc, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { getDb } from "../db/client";
-import { adminSessions, auditLog, emails, passkeys, users } from "../db/schema";
+import { adminSessions, auditLog, emails, users } from "../db/schema";
 import {
   admin,
   adminCookie,
@@ -189,35 +189,6 @@ describe("the way into the admin app", () => {
     await getDb().update(users).set({ adminRole: null }).where(eq(users.id, user.id));
     expect((await admin("GET", "/api/v1/me", { cookie: session })).status).toBe(401);
   });
-});
-
-it("does not let an email sign-in change an admin's passkeys", async () => {
-  const user = await createUser({ adminRole: "admin" });
-  const register = async (method: "email" | "passkey") =>
-    member("GET", "/api/auth/passkey/generate-register-options", {
-      cookie: await memberCookie(user.id, { method }),
-    });
-  expect((await register("email")).status).toBe(200);
-  const [key] = await getDb()
-    .insert(passkeys)
-    .values({
-      userId: user.id,
-      credentialID: "one",
-      publicKey: "key",
-      counter: 0,
-      deviceType: "singleDevice",
-      backedUp: false,
-    })
-    .returning();
-  expect((await register("email")).status).toBe(403);
-  expect((await register("passkey")).status).toBe(200);
-  const rename = async (method: "email" | "passkey") =>
-    member("POST", "/api/auth/passkey/update-passkey", {
-      cookie: await memberCookie(user.id, { method }),
-      body: { id: key!.id, name: "Laptop" },
-    });
-  expect((await rename("email")).status).toBe(403);
-  expect((await rename("passkey")).status).toBe(200);
 });
 
 describe("two apps in one server", () => {
