@@ -190,7 +190,7 @@ export async function createOrganization(
   checkPeriod(values);
   const [organization] = await tx.insert(organizations).values(values).returning();
   await audit(tx, { ...by, action: "organization.created", organization, subject: values.name });
-  await invitePeople(tx, organization!, [{ ...lead, role: "lead" }], by);
+  await invitePeople(tx, organization!.id, [{ ...lead, role: "lead" }], by);
   return organization!.id;
 }
 

@@ -1,13 +1,7 @@
 import { Hono } from "hono";
 import { inviteSchema, updateTeamMemberSchema, type Team } from "@membership/shared/api/member";
 import { getDb } from "../../db/client";
-import {
-  lockOrganization,
-  invitePeople,
-  removeMember,
-  resendInvitation,
-  updateMember,
-} from "../../services/people";
+import { invitePeople, removeMember, resendInvitation, updateMember } from "../../services/people";
 import type { MemberEnv } from "../../http/env";
 import { idParam, jsonBody, requireLead, requireMember, type Member } from "../../http/middleware";
 import { teamOf } from "../../services/team";
@@ -23,18 +17,15 @@ router.get("/team", async (c) => {
 router.post("/team", async (c) => {
   const lead = requireLead(c);
   const { emails } = await jsonBody(c, inviteSchema);
-  await getDb().transaction(async (tx) => {
-    const organization = await lockOrganization(tx, lead.organization.id);
-    const people = emails.map((email) => ({ email, locale: lead.locale }));
-    await invitePeople(tx, organization, people, by(lead));
-  });
+  const people = emails.map((email) => ({ email, locale: lead.locale }));
+  await getDb().transaction((tx) => invitePeople(tx, lead.organization.id, people, by(lead)));
   return c.json(await teamFor(lead), 201);
 });
 
 router.post("/team/:id/resend", async (c) => {
   const lead = requireLead(c);
   const userId = idParam(c);
-  await getDb().transaction((tx) => resendInvitation(tx, userId, by(lead), lead.organization.id));
+  await getDb().transaction((tx) => resendInvitation(tx, userId, by(lead)));
   return c.json(await teamFor(lead));
 });
 
@@ -42,14 +33,14 @@ router.patch("/team/:id", async (c) => {
   const lead = requireLead(c);
   const userId = idParam(c);
   const changes = await jsonBody(c, updateTeamMemberSchema);
-  await getDb().transaction((tx) => updateMember(tx, userId, changes, by(lead), lead.organization.id));
+  await getDb().transaction((tx) => updateMember(tx, userId, changes, by(lead)));
   return c.json(await teamFor(lead));
 });
 
 router.delete("/team/:id", async (c) => {
   const lead = requireLead(c);
   const userId = idParam(c);
-  await getDb().transaction((tx) => removeMember(tx, userId, by(lead), lead.organization.id));
+  await getDb().transaction((tx) => removeMember(tx, userId, by(lead)));
   return c.json(await teamFor(lead));
 });
 
