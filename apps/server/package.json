@@ -16,14 +16,14 @@
     "cli": "tsx --env-file-if-exists=../../.env.local src/cli.ts"
   },
   "dependencies": {
-    "@better-auth/passkey": "1.7.29",
-    "@hono/node-server": "2.1.8",
+    "@better-auth/passkey": "1.7.31",
+    "@hono/node-server": "2.1.13",
     "@membership/shared": "*",
     "@simplewebauthn/server": "13.3.3",
-    "better-auth": "1.7.29",
+    "better-auth": "1.7.31",
     "drizzle-orm": "0.45.4",
     "hono": "4.13.28",
-    "nodemailer": "10.5.0",
+    "nodemailer": "10.6.8",
     "pdfkit": "0.21.0",
     "pg": "8.23.1",
     "pino": "10.4.0",
@@ -36,7 +36,7 @@
     "drizzle-kit": "0.31.11",
     "esbuild": "0.28.2",
     "pino-pretty": "13.2.0",
-    "tsx": "4.23.15",
-    "vitest": "5.1.0"
+    "tsx": "4.23.16",
+    "vitest": "5.1.2"
   }
 }
