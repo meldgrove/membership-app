@@ -71,12 +71,16 @@ renaming or removing one, and creating backup codes, needs a **confirmation**
 inside the app, however the session began (`auth/confirmation.ts`). It belongs
 to one session, is valid for five minutes and allows one change.
 
-| Who                    | Confirms with                                                             |
-| ---------------------- | ------------------------------------------------------------------------- |
-| Has a passkey          | One of their passkeys                                                     |
-| Member without it here | A code by email                                                           |
-| Admin without it here  | A code by email **and** a backup code                                     |
-| Has no passkey yet     | A code by email. The sign-in itself counts for the first ten minutes, too |
+| Who                    | Confirms with                         |
+| ---------------------- | ------------------------------------- |
+| Has a passkey          | One of their passkeys                 |
+| Member without it here | A code by email                       |
+| Admin without it here  | A code by email **and** a backup code |
+| Has no passkey yet     | A code by email                       |
+
+The settings always ask. Only the way into the admin app lets someone who has no
+passkey yet, and signed in less than ten minutes ago, create the first one
+without a second code.
 
 Access to the mailbox is therefore not enough to take over an admin's account.
 A code by email that signs in is not the same as one that confirms.
