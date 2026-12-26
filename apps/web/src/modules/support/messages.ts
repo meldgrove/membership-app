@@ -3,7 +3,7 @@ import { defineMessages } from "@membership/client/i18n";
 export const messages = defineMessages({
   de: {
     title: "Hilfe",
-    description: "Schreib dem Team von Meldgrove: Fragen, Ideen oder wenn etwas nicht klappt.",
+    description: "Schreib dem Team von Twinebrook: Fragen, Ideen oder wenn etwas nicht klappt.",
     new: "Neue Nachricht",
     newText: "Wir antworten hier und sagen dir per E-Mail Bescheid. Nur du siehst diese Unterhaltung.",
     subject: "Betreff",
@@ -19,7 +19,7 @@ export const messages = defineMessages({
     open: "Offen",
     closed: "Abgeschlossen",
     you: "Du",
-    team: "Team von Meldgrove",
+    team: "Team von Twinebrook",
     conversation: "Unterhaltung",
     reply: "Deine Antwort",
     replySend: "Antwort senden",
@@ -27,7 +27,7 @@ export const messages = defineMessages({
   },
   en: {
     title: "Help",
-    description: "Write to the Meldgrove team: questions, ideas, or when something does not work.",
+    description: "Write to the Twinebrook team: questions, ideas, or when something does not work.",
     new: "New message",
     newText: "We answer here and tell you by email. Only you see this conversation.",
     subject: "Subject",
@@ -43,7 +43,7 @@ export const messages = defineMessages({
     open: "Open",
     closed: "Closed",
     you: "You",
-    team: "Meldgrove team",
+    team: "Twinebrook team",
     conversation: "Conversation",
     reply: "Your answer",
     replySend: "Send answer",

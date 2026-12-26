@@ -26,14 +26,14 @@ const schema = z
     APP_URL: origin,
     /** The admin app: another host. */
     ADMIN_URL: origin,
-    APP_NAME: withDefault(z.string().min(1).max(60), "Community"),
+    APP_NAME: withDefault(z.string().min(1).max(60), "Twinebrook"),
     DATABASE_URL: z.string().min(1),
     DATABASE_POOL_SIZE: withDefault(z.coerce.number().int().min(1).max(200), 10),
     /** Signs sessions. At least 32 characters. */
     AUTH_SECRET: z.string().min(32),
     /** smtp://user:password@host:587 or smtps://…:465 */
     SMTP_URL: z.url({ protocol: /^smtps?$/ }),
-    /** Sender of every email, e.g. Community <community@example.org> */
+    /** Sender of every email, e.g. Twinebrook <community@example.org> */
     MAIL_FROM: z.string().min(3),
     /** Reverse proxies in front of the app that append to X-Forwarded-For. */
     TRUST_PROXY: withDefault(z.coerce.number().int().min(0).max(10), 0),

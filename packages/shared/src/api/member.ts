@@ -288,7 +288,7 @@ export const inviteSchema = z.object({ emails: z.array(emailSchema).min(1).max(5
 export const updateTeamMemberSchema = z.object({ role: z.enum(MEMBER_ROLES) });
 // DELETE /team/:id (lead): deletes the account; the organization's answers and results stay. Answers Team
 
-// ---- Messages to Meldgrove
+// ---- Messages to the Twinebrook team
 
 export type SupportThread = {
   id: string;
@@ -296,7 +296,7 @@ export type SupportThread = {
   status: "open" | "closed";
   createdAt: string;
   updatedAt: string;
-  /** Meldgrove answered since the person last opened it. */
+  /** The Twinebrook team answered since the person last opened it. */
   unread: boolean;
 };
 export type SupportMessage = {

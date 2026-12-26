@@ -4,7 +4,7 @@ export const experimentMessages = defineMessages({
   de: {
     title: "Experimente",
     description:
-      "Was Organisationen ausprobieren können. Nur Veröffentlichtes erscheint in der Community-App.",
+      "Was Organisationen ausprobieren können. Nur Veröffentlichtes erscheint in der Twinebrook-App.",
     create: "Experiment anlegen",
     newTitle: "Neues Experiment",
     newText: "Es bleibt ein Entwurf, bis du es veröffentlichst.",
@@ -62,7 +62,7 @@ export const experimentMessages = defineMessages({
   },
   en: {
     title: "Experiments",
-    description: "What organizations can try out. Only published ones show in the community app.",
+    description: "What organizations can try out. Only published ones show in the Twinebrook app.",
     create: "Add experiment",
     newTitle: "New experiment",
     newText: "It stays a draft until you publish it.",

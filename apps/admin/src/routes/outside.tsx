@@ -1,17 +1,15 @@
 import { createRoute } from "@tanstack/react-router";
-import { AppTile } from "@membership/client/app-tile";
+import { SignInPage } from "@membership/client/sign-in-page";
 import { defineMessages, useT } from "@membership/client/i18n";
 import { Button } from "@meldgrove/ui/button";
-import { SignInPage } from "@meldgrove/ui/sign-in-page";
 import { startSignIn } from "@/lib/session";
-import { REPOSITORY_URL } from "@/lib/repository";
 import { rootRoute } from "./root";
 
 const messages = defineMessages({
   de: {
     tagline: "Der Arbeitsplatz des Teams, das die Community betreut.",
     signedOutTitle: "Du bist abgemeldet",
-    signedOutText: "Bis bald! In der Community-App bist du vielleicht noch angemeldet.",
+    signedOutText: "Bis bald! In der Twinebrook-App bist du vielleicht noch angemeldet.",
     signInAgain: "Neu anmelden",
     failedTitle: "Die Anmeldung hat nicht geklappt",
     failedText: "Vielleicht hat es zu lange gedauert, oder dein Konto hat keinen Zugang zum Admin-Bereich.",
@@ -22,7 +20,7 @@ const messages = defineMessages({
   en: {
     tagline: "The workplace of the team that runs the community.",
     signedOutTitle: "You are signed out",
-    signedOutText: "See you soon! You may still be signed in to the community app.",
+    signedOutText: "See you soon! You may still be signed in to the Twinebrook app.",
     signInAgain: "Sign in again",
     failedTitle: "Signing in did not work",
     failedText: "It may have taken too long, or your account has no access to the admin area.",
@@ -31,15 +29,14 @@ const messages = defineMessages({
   },
 });
 
-const app = { name: "Community Admin", icon: AppTile() };
+const APP_NAME = "Twinebrook Admin";
 
 function SignedOut() {
   const t = useT(messages);
   return (
     <SignInPage
-      app={app}
+      appName={APP_NAME}
       tagline={t("tagline")}
-      repositoryUrl={REPOSITORY_URL}
       title={t("signedOutTitle")}
       description={t("signedOutText")}
     >
@@ -52,9 +49,8 @@ function SignInFailed() {
   const t = useT(messages);
   return (
     <SignInPage
-      app={app}
+      appName={APP_NAME}
       tagline={t("tagline")}
-      repositoryUrl={REPOSITORY_URL}
       title={t("failedTitle")}
       description={t("failedText")}
     >

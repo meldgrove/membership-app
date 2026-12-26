@@ -42,13 +42,13 @@ proxy must pass the `Host` header on unchanged, as Caddy does.
    ```sh
    APP_URL=https://community.example.org
    ADMIN_URL=https://admin.community.example.org
-   APP_NAME=Community
+   APP_NAME=Twinebrook
    # openssl rand -hex 32
    POSTGRES_PASSWORD=
    # openssl rand -base64 33
    AUTH_SECRET=
    SMTP_URL=smtp://user:password@mail.example.org:587
-   MAIL_FROM=Community <community@example.org>
+   MAIL_FROM=Twinebrook <community@example.org>
    ```
 
 3. Start it: `docker compose up -d --build`. `docker compose ps` shows `web` and

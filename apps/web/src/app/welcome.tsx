@@ -4,12 +4,10 @@ import { Button } from "@meldgrove/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@meldgrove/ui/field";
 import { Input } from "@meldgrove/ui/input";
 import { NativeSelect, NativeSelectOption } from "@meldgrove/ui/native-select";
-import { SignInPage } from "@meldgrove/ui/sign-in-page";
 import { Spinner } from "@meldgrove/ui/spinner";
-import { AppTile } from "@membership/client/app-tile";
+import { SignInPage } from "@membership/client/sign-in-page";
 import { useErrorMessage } from "@membership/client/errors";
 import { defineMessages, useT } from "@membership/client/i18n";
-import { REPOSITORY_URL } from "@/lib/repository";
 import { focusField } from "@/lib/focus-field";
 import { useUpdateMe } from "@/modules/settings/api";
 import { useConfig, useMe } from "./me";
@@ -61,11 +59,10 @@ export function Welcome() {
 
   return (
     <SignInPage
-      app={{ name: appName, icon: AppTile() }}
+      appName={appName}
       tagline={t("tagline")}
       title={t("title")}
       description={me.organization ? t("organization", { name: me.organization.name }) : undefined}
-      repositoryUrl={REPOSITORY_URL}
     >
       <form onSubmit={submit} noValidate>
         <FieldGroup>

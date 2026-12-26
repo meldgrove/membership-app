@@ -6,15 +6,13 @@ import { z } from "zod";
 import { Button } from "@meldgrove/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel, FieldSeparator } from "@meldgrove/ui/field";
 import { Input } from "@meldgrove/ui/input";
-import { SignInPage as SignInLayout } from "@meldgrove/ui/sign-in-page";
 import { Spinner } from "@meldgrove/ui/spinner";
-import { AppTile } from "@membership/client/app-tile";
+import { SignInPage as SignInLayout } from "@membership/client/sign-in-page";
 import { defineMessages, useT } from "@membership/client/i18n";
 import { GuestLocaleButton } from "@/app/locale";
 import { meQuery, useConfig } from "@/app/me";
 import { useDocumentTitle } from "@/app/page";
 import { authClient, isCancelled, passkeysSupported, type AuthError } from "@/lib/auth-client";
-import { REPOSITORY_URL } from "@/lib/repository";
 import { focusField } from "@/lib/focus-field";
 import { safeRedirect } from "@/lib/safe-redirect";
 import { rootRoute } from "./root";
@@ -106,11 +104,10 @@ export function OutsidePage(props: { title: string; description?: string; childr
   useDocumentTitle(props.title);
   return (
     <SignInLayout
-      app={{ name: appName, icon: AppTile() }}
+      appName={appName}
       tagline={t("tagline")}
       title={props.title}
       description={props.description}
-      repositoryUrl={REPOSITORY_URL}
     >
       {props.children}
     </SignInLayout>

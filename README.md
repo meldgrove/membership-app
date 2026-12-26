@@ -1,6 +1,6 @@
-# Membership app
+# Twinebrook
 
-The app of a community of organizations that become AI-native together,
+The membership app of Twinebrook, a community of organizations that become AI-native together,
 from a single person to a large team. Every few months, each organization
 answers a short questionnaire once. The app shows where it stands in seven
 areas, suggests experiments to try next and shows what changed.
@@ -69,6 +69,7 @@ To start again with empty data: `docker compose -f compose.dev.yaml down -v`.
 ## Documentation
 
 - [Architecture](docs/architecture.md): how it works, who sees what, and why
+- [Brand](docs/brand.md): name, logo and color
 - [Configuration](docs/configuration.md): every environment variable
 - [Deployment](docs/deployment.md): a Linux server with Docker and Caddy,
   upgrades, backups

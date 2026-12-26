@@ -158,7 +158,7 @@ export const checkIns = pgTable(
   (table) => [index("idx_check_ins_run").on(table.runId)],
 );
 
-/** Messages between a member and the Meldgrove team. */
+/** Messages between a member and the Twinebrook team. */
 export const supportThreads = pgTable(
   "support_threads",
   {
