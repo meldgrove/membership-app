@@ -9,7 +9,7 @@ import {
 } from "@membership/shared/api/member";
 import { config } from "../../config";
 import { getDb } from "../../db/client";
-import { passkeys, users } from "../../db/schema";
+import { backupCodes, passkeys, users } from "../../db/schema";
 import { createAdminHandoff } from "../../auth/admin";
 import type { Person } from "../../auth/member";
 import type { MemberEnv } from "../../http/env";
@@ -18,6 +18,7 @@ import { jsonBody, requirePerson } from "../../http/middleware";
 const router = new Hono<MemberEnv>();
 
 async function meOf(person: Person): Promise<Me> {
+  const db = getDb();
   const { id, name, email, locale, emailReminders, adminRole, organization } = person;
   return {
     id,
@@ -27,7 +28,8 @@ async function meOf(person: Person): Promise<Me> {
     emailReminders,
     adminRole,
     signedInWith: person.session.method,
-    passkeys: await getDb().$count(passkeys, eq(passkeys.userId, id)),
+    passkeys: await db.$count(passkeys, eq(passkeys.userId, id)),
+    backupCodes: await db.$count(backupCodes, eq(backupCodes.userId, id)),
     organization,
   };
 }

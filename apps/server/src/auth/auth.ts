@@ -3,13 +3,14 @@ import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/a
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { emailOTP } from "better-auth/plugins";
 import { passkey } from "@better-auth/passkey";
-import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
+import { MAX_PASSKEYS } from "@membership/shared/api/member";
+import type { LogAction } from "@membership/shared/log-actions";
 import { config, isSecure } from "../config";
 import { getDb } from "../db/client";
 import {
   accounts,
   authRateLimits,
-  emails,
   organizations,
   passkeys,
   sessions,
@@ -17,22 +18,21 @@ import {
   verifications,
 } from "../db/schema";
 import { audit } from "../core/audit";
-import { sendEmail } from "../email/enqueue";
 import { signInCodeEmail } from "../email/messages";
 import { CLIENT_IP_HEADER } from "../http/client-ip";
 import { logger } from "../logger";
+import { CODE_MINUTES, mailCode } from "./code-email";
+import { hasConfirmed } from "./confirmation";
 
-const CODE_MINUTES = 10;
-const CODES_PER_HOUR = 10;
 /** Signing in with a passkey, or proving a new one that begins a session. */
 const PASSKEY_PATHS = new Set(["/passkey/verify-authentication", "/passkey/verify-registration"]);
+const PASSKEY_ADDING = new Set(["/passkey/generate-register-options", "/passkey/verify-registration"]);
 /** Changes to a person's passkeys. */
-const PASSKEY_CHANGES = new Set([
-  "/passkey/generate-register-options",
-  "/passkey/verify-registration",
-  "/passkey/update-passkey",
-  "/passkey/delete-passkey",
-]);
+const PASSKEY_CHANGES = new Set([...PASSKEY_ADDING, "/passkey/update-passkey", "/passkey/delete-passkey"]);
+const LOGGED_CHANGES: Record<string, LogAction> = {
+  "/passkey/verify-registration": "passkey.added",
+  "/passkey/delete-passkey": "passkey.removed",
+};
 
 /** The authentication endpoints that the membership app serves; all others answer 404. */
 export const AUTH_ROUTES: [method: "GET" | "POST", path: string][] = [
@@ -54,23 +54,7 @@ async function sendCode(email: string, code: string) {
     .select({ id: users.id, email: users.email, locale: users.locale })
     .from(users)
     .where(eq(users.email, email));
-  if (!user) return;
-  const recent = await db.$count(
-    emails,
-    and(
-      eq(emails.userId, user.id),
-      eq(emails.kind, "sign_in_code"),
-      gt(emails.createdAt, sql`now() - interval '1 hour'`),
-    ),
-  );
-  if (recent >= CODES_PER_HOUR) {
-    logger.warn({ userId: user.id }, "too many sign-in codes; not sent");
-    return;
-  }
-  await sendEmail(db, user, {
-    ...signInCodeEmail(user.locale, code),
-    expiresAt: new Date(Date.now() + CODE_MINUTES * 60_000),
-  });
+  if (user) await mailCode(db, user, signInCodeEmail(user.locale, code));
 }
 
 /** Sign-in with a code by email or a passkey. Accounts come from invitations only. */
@@ -107,6 +91,8 @@ function createAuth() {
     session: {
       expiresIn: 60 * 60 * 24 * 30,
       updateAge: 60 * 60 * 24,
+      // The library would refuse new passkeys in sessions older than a day. `hasConfirmed` is stricter.
+      freshAge: 0,
       cookieCache: { enabled: false },
       additionalFields: { method: { type: "string", required: false, input: false } },
     },
@@ -129,24 +115,33 @@ function createAuth() {
             throw new APIError("BAD_REQUEST", { message: "Only sign-in codes are available" });
         }
         if (PASSKEY_CHANGES.has(ctx.path)) {
-          // Whoever reads an admin's mailbox must not be able to swap their passkey.
           const session = await getSessionFromCtx(ctx);
           if (!session) return;
-          const db = getDb();
-          const [person] = await db
-            .select({
-              adminRole: users.adminRole,
-              passkeys: db.$count(passkeys, eq(passkeys.userId, users.id)),
-            })
-            .from(users)
-            .where(eq(users.id, session.user.id));
-          const method = (session.session as { method?: unknown }).method;
-          if (person?.adminRole && person.passkeys > 0 && method !== "passkey")
+          if (
+            PASSKEY_ADDING.has(ctx.path) &&
+            (await getDb().$count(passkeys, eq(passkeys.userId, session.user.id))) >= MAX_PASSKEYS
+          )
+            throw new APIError("CONFLICT", {
+              code: "TOO_MANY_PASSKEYS",
+              message: `An account can have ${MAX_PASSKEYS} passkeys`,
+            });
+          // Adding one takes two requests; the second uses the confirmation up.
+          const use = ctx.path !== "/passkey/generate-register-options";
+          if (!(await hasConfirmed(session.session.id, { use })))
             throw new APIError("FORBIDDEN", {
-              code: "PASSKEY_REQUIRED",
-              message: "Sign in with your passkey first",
+              code: "CONFIRMATION_REQUIRED",
+              message: "Confirm first that it is you",
             });
         }
+      }),
+      after: createAuthMiddleware(async (ctx) => {
+        const action = LOGGED_CHANGES[ctx.path];
+        if (!action || ctx.context.returned instanceof Error) return;
+        const session = await getSessionFromCtx(ctx);
+        if (!session) return;
+        await audit(getDb(), { category: "security", action, actor: session.user }).catch((error: unknown) =>
+          logger.error({ err: error }, "could not record a change of passkeys"),
+        );
       }),
     },
     plugins: [
