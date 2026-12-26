@@ -21,7 +21,7 @@ services:
       retries: 20
 
   mailpit:
-    image: axllent/mailpit:v1.33
+    image: axllent/mailpit:v1.35
     ports:
       - "127.0.0.1:1055:1025"
       - "127.0.0.1:8055:8025"
