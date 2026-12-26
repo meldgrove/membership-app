@@ -1,1 +1,1 @@
-export const REPOSITORY_URL = "https://github.com/meldgrove/membership-app";
+export const REPOSITORY_URL = "https://github.com/simonmcschubert/twinebrook";

@@ -33,7 +33,7 @@ proxy must pass the `Host` header on unchanged, as Caddy does.
 1. Get the code:
 
    ```sh
-   git clone https://github.com/meldgrove/membership-app.git /srv/membership-app
+   git clone https://github.com/simonmcschubert/twinebrook.git /srv/membership-app
    cd /srv/membership-app
    ```
 
