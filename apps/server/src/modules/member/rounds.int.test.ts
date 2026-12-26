@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MemberRole } from "@membership/shared/roles";
 import type { Answer } from "@membership/shared/scoring";
+import * as log from "../../core/audit";
 import { addDays, addMonths, today } from "../../core/dates";
 import { putSettings } from "../../core/settings";
 import { getDb } from "../../db/client";
@@ -132,6 +133,21 @@ describe("an organization of one person", () => {
 });
 
 describe("answering", () => {
+  it("reports progress for the answers returned while another lead is saving", async () => {
+    const { organization, lead } = await team(1);
+    const other = await person(organization.id, "lead");
+    const id = await open(lead);
+    const { statements: asked } = await roundOf(id);
+    for (const statement of asked) {
+      const [saved, ...snapshots] = await Promise.all([
+        save(id, lead, statement.id, 4),
+        ...Array.from({ length: 5 }, () => read(id, other)),
+      ]);
+      expect(saved.status).toBe(200);
+      for (const { body } of snapshots) expect(body.round.answered).toBe(Object.keys(body.answers).length);
+    }
+  });
+
   it("is shared by the leads, and the last change wins", async () => {
     const { organization, lead } = await team(1);
     const second = await person(organization.id, "lead");
@@ -201,6 +217,25 @@ describe("answering", () => {
 });
 
 describe("sending", () => {
+  it("rolls back results and emails if the log fails, then closes once on retry", async () => {
+    const { lead, people } = await team(2);
+    const id = await open(lead);
+    await answerAll(id, 4);
+    const audit = vi.spyOn(log, "audit").mockRejectedValueOnce(new Error("Log unavailable"));
+    try {
+      expect((await submit(id, lead)).status).toBe(500);
+    } finally {
+      audit.mockRestore();
+    }
+    expect(await roundOf(id)).toMatchObject({ closedAt: null, results: null });
+    expect(await emailsOf("results_ready")).toEqual([]);
+
+    expect((await submit(id, lead)).status).toBe(200);
+    expect((await roundOf(id)).results!.dimensions.people.score).toBe(4);
+    expect(await emailsOf("results_ready")).toEqual([people[1]!.id]);
+    expect(await getDb().$count(auditLog, eq(auditLog.action, "round.closed"))).toBe(1);
+  });
+
   it("closes the round once when two leads send at the same time, and tells the others", async () => {
     const { organization, lead, people } = await team(3);
     const second = await person(organization.id, "lead");

@@ -86,6 +86,20 @@ it("sends all waiting answers once one gets through again", async () => {
   expect(calls).toHaveLength(5);
 });
 
+it.each(["success", "failure"])("does not resume on a late %s after leaving", async (outcome) => {
+  const { calls, queue, sent } = setup();
+  queue.choose("a", 1);
+  queue.choose("a", 2);
+  queue.pause();
+  if (outcome === "success") calls[0]!.resolve();
+  else calls[0]!.reject(new TypeError("Failed to fetch"));
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(sent()).toEqual([["a", 1]]);
+
+  queue.sendAll();
+  expect(sent().at(-1)).toEqual(["a", 2]);
+});
+
 it("stops when the server refuses, and says why", async () => {
   const { calls, queue } = setup();
   const error = new ApiError(409, "round_closed", "");

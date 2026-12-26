@@ -117,6 +117,22 @@ describe("results", () => {
     expect((await get(cookie, "/results")).body.peers).toEqual(all(null));
   });
 
+  it("count five peers separately for each dimension, using only their latest scores", async () => {
+    const { organization, cookie } = await lead();
+    await closedRound(organization.id, 1, 1);
+    for (let index = 0; index < 4; index++) await closedRound((await createOrganization()).id, 1, 3);
+    const fifth = await createOrganization({ membershipEnd: today() });
+    await closedRound(fifth.id, 1, 5);
+    await closedRound(fifth.id, 2, ...statements.map(({ dimension }) => (dimension === "people" ? null : 3)));
+    const ended = await createOrganization({ membershipEnd: addDays(today(), -1) });
+    await closedRound(ended.id, 1, 5);
+
+    const peers = { ...all(3), people: null };
+    expect((await get(cookie, "/results")).body.peers).toEqual(peers);
+    expect((await get(cookie, "/home")).body.results.peers).toEqual(peers);
+    expect((await get(cookie, "/results/dimensions/people")).body.peers).toBeNull();
+  });
+
   it("stay inside the organization", async () => {
     const mine = await lead();
     const theirs = await lead();
@@ -130,7 +146,7 @@ describe("results", () => {
 });
 
 it("lets only leads of active memberships choose the focus", async () => {
-  const { organization, cookie } = await lead();
+  const { organization, cookie } = await lead({ membershipEnd: today() });
   const put = (who: string, dimensions: string[]) =>
     member("PUT", "/api/v1/results/focus", { cookie: who, body: { dimensions } });
   expect((await put(cookie, ["people", "assets"])).body.focus).toEqual(["people", "assets"]);
@@ -138,8 +154,13 @@ it("lets only leads of active memberships choose the focus", async () => {
     expect((await put(cookie, wrong)).status).toBe(422);
   const colleague = await createUser({ organizationId: organization.id });
   expect((await put(await memberCookie(colleague.id), [])).status).toBe(403);
-  await getDb().update(organizations).set({ paused: true });
-  expect((await put(cookie, [])).status).toBe(403);
+  for (const change of [{ paused: true }, { paused: false, membershipEnd: addDays(today(), -1) }]) {
+    await getDb().update(organizations).set(change).where(eq(organizations.id, organization.id));
+    const denied = await put(cookie, []);
+    expect(denied.status).toBe(403);
+    expect(denied.body.error.code).toBe("membership_inactive");
+    expect((await get(cookie, "/results")).body.focus).toEqual(["people", "assets"]);
+  }
   expect(await getDb().select().from(auditLog)).toMatchObject([
     { action: "focus.changed", subject: "people, assets" },
   ]);

@@ -2,7 +2,15 @@ import { beforeEach, expect, it } from "vitest";
 import { ADMIN_MODULES } from "..";
 import { getDb } from "../../db/client";
 import { supportMessages, supportThreads } from "../../db/schema";
-import { admin, createOrganization, createUser, resetDatabase } from "../../test/helpers";
+import {
+  admin,
+  adminCookie,
+  createOrganization,
+  createUser,
+  member,
+  memberCookie,
+  resetDatabase,
+} from "../../test/helpers";
 import { closedRound, createRun, openRound, signIn } from "./test-data";
 
 beforeEach(resetDatabase);
@@ -110,6 +118,42 @@ it("never gives an organization's answers away", async () => {
     const text = JSON.stringify(body);
     for (const word of secret) expect(text, `${name}: ${word}`).not.toContain(word);
   }
+});
+
+it("takes away a lead's access to answers even if they stay a superadmin", async () => {
+  const { id: organizationId } = await createOrganization();
+  const lead = await createUser({ organizationId, role: "lead" });
+  const both = await createUser({ organizationId, role: "lead", adminRole: "superadmin" });
+  const round = await openRound(organizationId, 1);
+  const cookie = await memberCookie(both.id);
+  const session = await adminCookie(both.id);
+  const change = { cookie: await memberCookie(lead.id) };
+  const path = `/api/v1/team/${both.id}`;
+  const questionnaire = `/api/v1/rounds/${round.id}/questionnaire`;
+  const save = () =>
+    member("PUT", `/api/v1/rounds/${round.id}/answers`, {
+      cookie,
+      body: { statementId: round.statements[0]!.id, value: 5 },
+    });
+
+  expect((await save()).status).toBe(200);
+  const demoted = await member("PATCH", path, { ...change, body: { role: "member" } });
+  expect(demoted.status).toBe(200);
+  expect((await save()).status).toBe(403);
+  const read = await member("GET", questionnaire, { cookie });
+  expect(read.body.answers).toEqual({ [round.statements[0]!.id]: 5 });
+  expect(read.headers.get("cache-control")).toBe("private, no-store");
+
+  expect((await member("DELETE", path, change)).status).toBe(200);
+  expect((await member("GET", questionnaire, { cookie })).status).toBe(401);
+  const signedInAgain = await memberCookie(both.id);
+  const denied = await member("GET", questionnaire, { cookie: signedInAgain });
+  expect(denied.body.error.code).toBe("no_organization");
+  expect(denied.headers.get("cache-control")).toBe("private, no-store");
+  const detail = await admin("GET", `/api/v1/organizations/${organizationId}`, { cookie: session });
+  expect(detail.body.rounds).toMatchObject([{ id: round.id, answered: 1, scores: null }]);
+  expect(detail.headers.get("cache-control")).toBe("private, no-store");
+  expect(JSON.stringify(detail.body)).not.toContain(round.statements[0]!.id);
 });
 
 it("answers 404 for ids that are not there", async () => {

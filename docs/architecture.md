@@ -102,10 +102,11 @@ A membership that is paused or has ended is read-only.
 
 ## The worker
 
-Sends emails from the table `emails`: a new row wakes it, and it looks every
-five seconds in any case. A failed email is tried four more times over about two
-and a half hours. After sending, the text is deleted. Every ten minutes it runs
-these jobs (`worker/jobs.ts`), each safe to run at any time and more than once:
+The worker checks the `emails` table every five seconds. With at least two
+database connections, a new row also wakes it right away. It retries temporary
+failures up to four times over about two and a half hours and deletes the text
+after sending. Every ten minutes it runs these jobs (`worker/jobs.ts`), each
+safe to run at any time and more than once:
 
 | Job                | What it does                                                           |
 | ------------------ | ---------------------------------------------------------------------- |

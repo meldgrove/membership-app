@@ -1,13 +1,14 @@
-import { and, asc, desc, eq, isNotNull, ne } from "drizzle-orm";
+import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
 import { DIMENSIONS, type Dimension } from "@membership/shared/dimensions";
 import { peerAverage, scoresOf, type DimensionScores, type RoundResults } from "@membership/shared/scoring";
 import type { ClosedRound, DimensionDetail, Results } from "@membership/shared/api/member";
 import { audit, type LogActor } from "../core/audit";
-import { organizationState } from "../core/organization";
+import { today } from "../core/dates";
 import type { DbOrTx, Tx } from "../db/client";
 import { organizations, rounds } from "../db/schema";
 import { notFound } from "../http/errors";
 import { experimentCards, withoutState } from "./experiments";
+import { isActive } from "./organizations";
 import { answersOf, type Round } from "./rounds";
 
 type Closed = Round & { results: RoundResults; closedAt: Date };
@@ -28,19 +29,18 @@ export const toClosedRound = (round: Closed): ClosedRound => ({
   scores: scoresOf(round.results),
 });
 
-/** The average of the other active organizations' newest results. */
-export async function peerScores(db: DbOrTx, organizationId: string): Promise<DimensionScores> {
-  const newest = await db
-    .selectDistinctOn([rounds.organizationId], { organization: organizations, results: rounds.results })
-    .from(rounds)
-    .innerJoin(organizations, eq(organizations.id, rounds.organizationId))
-    .where(and(isNotNull(rounds.closedAt), ne(rounds.organizationId, organizationId)))
-    .orderBy(rounds.organizationId, desc(rounds.number));
-  return peerAverage(
-    newest
-      .filter((row) => organizationState(row.organization) === "active")
-      .map((row) => scoresOf(row.results!)),
-  );
+/** Average the latest closed scores of active organizations. Only admin analytics includes everyone. */
+export async function averageScores(
+  db: DbOrTx,
+  excludeOrganizationId: string | null,
+): Promise<DimensionScores> {
+  const { rows } = await db.execute<{ results: RoundResults }>(sql`
+    select distinct on (r.organization_id) r.results
+    from rounds r join organizations o on o.id = r.organization_id
+    where r.closed_at is not null and ${isActive(today())}
+      ${excludeOrganizationId === null ? sql`` : sql`and r.organization_id <> ${excludeOrganizationId}`}
+    order by r.organization_id, r.number desc`);
+  return peerAverage(rows.map((row) => scoresOf(row.results)));
 }
 
 export async function focusOf(db: DbOrTx, organizationId: string): Promise<Dimension[]> {
@@ -55,7 +55,7 @@ export async function resultsFor(db: DbOrTx, organizationId: string): Promise<Re
   const closed = await closedRounds(db, organizationId);
   return {
     rounds: closed.map(toClosedRound),
-    peers: await peerScores(db, organizationId),
+    peers: await averageScores(db, organizationId),
     focus: await focusOf(db, organizationId),
   };
 }
@@ -81,7 +81,7 @@ export async function dimensionDetail(
     dimension,
     round: toClosedRound(round),
     result: round.results.dimensions[dimension],
-    peers: (await peerScores(db, organizationId))[dimension],
+    peers: (await averageScores(db, organizationId))[dimension],
     history: closed.map((one) => ({
       number: one.number,
       closedAt: one.closedAt.toISOString(),
