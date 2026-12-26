@@ -13,7 +13,7 @@ open and how long they stay open is set in the admin app, under rounds.
 | `ADMIN_URL`    | The public address of the admin app, e.g. `https://admin.community.example.org`. Another host than `APP_URL`.                                                      |
 | `AUTH_SECRET`  | Signs sessions; at least 32 characters (`openssl rand -base64 33`). A new value signs members out of the membership app.                                           |
 | `SMTP_URL`     | The mail server: `smtp://user:password@host:587` (STARTTLS) or `smtps://user:password@host:465`. Percent-encode special characters in the password.                |
-| `MAIL_FROM`    | Sender of every email, e.g. `Community <community@example.org>`.                                                                                                   |
+| `MAIL_FROM`    | Sender of every email, e.g. `Twinebrook <community@example.org>`.                                                                                                  |
 
 The hostnames of `APP_URL` and `ADMIN_URL` must differ, even on different ports.
 In production both must use `https`, and the example `AUTH_SECRET` is refused.
@@ -30,7 +30,7 @@ changing that, enter it again.
 
 | Variable                | Default               | Description                                                                                                                                                                                          |
 | ----------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `APP_NAME`              | `Community`           | The name in both apps and in emails; at most 60 characters.                                                                                                                                          |
+| `APP_NAME`              | `Twinebrook`          | The name in both apps and in emails; at most 60 characters.                                                                                                                                          |
 | `TIME_ZONE`             | `Europe/Berlin`       | Decides which calendar day it is, for due dates and reminders.                                                                                                                                       |
 | `TRUST_PROXY`           | `0`                   | How many reverse proxies in front of the app append to `X-Forwarded-For`; `1` with a single Caddy (`compose.yaml` sets it). Sign-in limits count per client address, so a wrong number weakens them. |
 | `PORT`                  | `3000`                | The port the server listens on. With `compose.yaml`: the port on the server, for the reverse proxy.                                                                                                  |

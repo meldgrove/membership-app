@@ -31,5 +31,5 @@ export function useMay() {
 }
 
 export function useConfig(): AppConfig {
-  return useQuery(configQuery).data ?? { appName: "Community", adminUrl: "" };
+  return useQuery(configQuery).data ?? { appName: "Twinebrook", adminUrl: "" };
 }

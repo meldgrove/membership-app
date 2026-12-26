@@ -9,11 +9,10 @@ import { defineMessages, useT } from "@membership/client/i18n";
 import { Button } from "@meldgrove/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@meldgrove/ui/card";
 import { Page, PageHeader } from "@meldgrove/ui/page";
-import { AboutCard, AppearanceCard, KeyboardShortcutsCard } from "@meldgrove/ui/settings-cards";
+import { AppearanceCard, KeyboardShortcutsCard } from "@meldgrove/ui/settings-cards";
 import { useThemePreference } from "@meldgrove/ui/theme";
 import { LocaleField } from "@/components/form-fields";
 import { meQuery, useMe } from "@/hooks/use-me";
-import { REPOSITORY_URL } from "@/lib/repository";
 import { common } from "@/lib/texts";
 
 const messages = defineMessages({
@@ -21,17 +20,17 @@ const messages = defineMessages({
     title: "Einstellungen",
     description: "Nur für dich, im Admin-Bereich.",
     account: "Dein Konto",
-    accountText: "Name und Passkeys änderst du in der Community-App.",
-    openApp: "Community-App öffnen",
-    languageText: "Gilt auch in der Community-App und für E-Mails an dich.",
+    accountText: "Name und Passkeys änderst du in der Twinebrook-App.",
+    openApp: "Twinebrook-App öffnen",
+    languageText: "Gilt auch in der Twinebrook-App und für E-Mails an dich.",
   },
   en: {
     title: "Settings",
     description: "Only for you, in the admin area.",
     account: "Your account",
-    accountText: "You change your name and passkeys in the community app.",
-    openApp: "Open the community app",
-    languageText: "Also applies in the community app and to emails you get.",
+    accountText: "You change your name and passkeys in the Twinebrook app.",
+    openApp: "Open the Twinebrook app",
+    languageText: "Also applies in the Twinebrook app and to emails you get.",
   },
 });
 
@@ -87,7 +86,6 @@ export function ProfilePage() {
       </Card>
       <AppearanceCard value={theme} onChange={setTheme} />
       <KeyboardShortcutsCard />
-      <AboutCard appName="Community" repositoryUrl={REPOSITORY_URL} />
     </Page>
   );
 }

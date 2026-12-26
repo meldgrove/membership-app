@@ -31,7 +31,7 @@ const messages = defineMessages({
     codeTitle: "Bestätige, dass du es bist",
     recoverText:
       "Lege jetzt einen neuen Passkey an, danach geht es direkt weiter. Entferne den verlorenen später in den Einstellungen.",
-    limit: "Du hast schon {max} Passkeys. Entferne zuerst einen in den Einstellungen der Community-App.",
+    limit: "Du hast schon {max} Passkeys. Entferne zuerst einen in den Einstellungen der Twinebrook-App.",
     noAccessTitle: "Kein Zugang zur Verwaltung",
     noAccess:
       "Dein Konto {email} darf die Verwaltung nicht öffnen. Wenn du Zugang brauchst, bitte eine Person mit Superadmin-Rechten darum.",
@@ -54,7 +54,7 @@ const messages = defineMessages({
     codeTitle: "Confirm that it is you",
     recoverText:
       "Create a new passkey now, then you go straight on. Remove the lost one later in the settings.",
-    limit: "You already have {max} passkeys. First remove one in the settings of the community app.",
+    limit: "You already have {max} passkeys. First remove one in the settings of the Twinebrook app.",
     noAccessTitle: "No access to administration",
     noAccess:
       "Your account {email} may not open the administration. If you need access, ask a person with superadmin rights.",

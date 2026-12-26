@@ -229,7 +229,7 @@ describe("the team", () => {
   });
 });
 
-describe("messages to Meldgrove", () => {
+describe("messages to the Twinebrook team", () => {
   const write = (cookie: string, path = "", body: object = { subject: "Help", body: "Secret text" }) =>
     member("POST", `/api/v1/support${path}`, { cookie, body });
   const unread = async (cookie: string) =>
