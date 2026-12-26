@@ -83,10 +83,17 @@ of `X-Forwarded-For`. With a second proxy before Caddy, such as a CDN, set
 
 ## Email
 
-Allow the mail server to send for the domain of `MAIL_FROM` with SPF and DKIM
-records in its DNS, otherwise sign-in codes end up in spam. An email that cannot
-be sent is tried again for about two and a half hours; then it appears in the
-admin app's inbox.
+Before deploying, check that the mail server supports STARTTLS on port 587 or
+direct TLS on port 465, or the equivalent on your chosen port. It needs a
+trusted certificate for the configured hostname. If the worker cannot establish
+an encrypted connection, it sends no mail, including sign-in codes.
+
+Use SPF and DKIM records in DNS to authorize the mail server for the domain of
+`MAIL_FROM`. This helps keep sign-in codes out of spam.
+
+The worker retries temporary failures for about two and a half hours. For
+sign-in codes, retries stop when the code expires after ten minutes. The admin
+inbox shows failed deliveries and skips expired codes.
 
 ## Upgrades
 

@@ -18,7 +18,7 @@ async function codeFor(email: string) {
   });
   expect(sent.status).toBe(200);
   const [mail] = await getDb().select().from(emails).orderBy(desc(emails.createdAt)).limit(1);
-  return mail?.subject.match(/\d{6}/)?.[0];
+  return mail?.text.match(/^\d{6}$/m)?.[0];
 }
 
 describe("sign-in with a code by email", () => {

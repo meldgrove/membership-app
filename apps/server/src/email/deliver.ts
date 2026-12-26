@@ -1,6 +1,6 @@
 import { and, asc, eq, isNotNull, lt, lte, sql } from "drizzle-orm";
 import nodemailer, { type Transporter } from "nodemailer";
-import { config } from "../config";
+import { config, type Config } from "../config";
 import { getDb } from "../db/client";
 import { emails } from "../db/schema";
 import { logger } from "../logger";
@@ -9,7 +9,17 @@ import { logger } from "../logger";
 const RETRY_MINUTES = [1, 5, 30, 120];
 
 let transport: Transporter | undefined;
-const smtp = () => (transport ??= nodemailer.createTransport(config().SMTP_URL));
+
+export function smtpUrl({ NODE_ENV, SMTP_URL }: Pick<Config, "NODE_ENV" | "SMTP_URL">): string {
+  if (NODE_ENV !== "production") return SMTP_URL;
+  // Sign-in codes must never fall back to plaintext if STARTTLS is unavailable.
+  const url = new URL(SMTP_URL);
+  url.searchParams.set("requireTLS", "true");
+  url.searchParams.set("tls.rejectUnauthorized", "true");
+  return url.href;
+}
+
+const smtp = () => (transport ??= nodemailer.createTransport(smtpUrl(config())));
 
 /** Sends one due email. Returns false when none is due. */
 async function deliverNext(): Promise<boolean> {
@@ -26,7 +36,7 @@ async function deliverNext(): Promise<boolean> {
       tx.update(emails).set(values).where(eq(emails.id, email.id));
     // The text can hold a sign-in code: keep it no longer than needed.
     const cleared = { text: "", html: "", ...(email.kind === "sign_in_code" ? { subject: "" } : {}) };
-    if (email.expiresAt && email.expiresAt < new Date()) {
+    if (email.expiresAt && email.expiresAt <= new Date()) {
       await update({ ...cleared, status: "failed", lastError: "expired before it could be sent" });
       return true;
     }
@@ -44,14 +54,16 @@ async function deliverNext(): Promise<boolean> {
       const failure = error as { message?: string; code?: string; responseCode?: number };
       logger.warn({ emailId: email.id, kind: email.kind, attempts, code: failure.code }, "email not sent");
       const minutes = RETRY_MINUTES[attempts - 1];
-      // 5xx: the server refuses this email for good.
-      const final = minutes === undefined || (failure.responseCode ?? 0) >= 500;
       const lastError = (failure.message ?? "unknown error").slice(0, 300);
-      await update(
-        final
-          ? { ...cleared, status: "failed", attempts, lastError }
-          : { attempts, lastError, nextAttemptAt: new Date(Date.now() + minutes * 60_000) },
-      );
+      // 5xx: the server refuses this email for good.
+      if (minutes === undefined || (failure.responseCode ?? 0) >= 500) {
+        await update({ ...cleared, status: "failed", attempts, lastError });
+      } else {
+        // Wake up to clear expired codes even when the next retry would be much later.
+        const retryAt = new Date(Date.now() + minutes * 60_000);
+        const nextAttemptAt = email.expiresAt && email.expiresAt < retryAt ? email.expiresAt : retryAt;
+        await update({ attempts, lastError, nextAttemptAt });
+      }
     }
     return true;
   });

@@ -34,8 +34,9 @@ means one deployment and one set of rules.
 There are no passwords and no sign-up. An account begins with an invitation or
 with `cli create-superadmin`.
 
-- **Code by email**: six digits, valid for 10 minutes, three attempts. An
-  unknown address gets the same answer as a known one, but no email.
+- **Code by email**: six digits in the message body, valid for 10 minutes,
+  three attempts. An unknown address gets the same answer as a known one, but
+  no email.
 - **Passkey**: optional for members, required for the admin app.
 
 **The admin app has no sign-in of its own.** Passkeys belong to one domain, so
@@ -105,8 +106,9 @@ A membership that is paused or has ended is read-only.
 The worker checks the `emails` table every five seconds. With at least two
 database connections, a new row also wakes it right away. It retries temporary
 failures up to four times over about two and a half hours and deletes the text
-after sending. Every ten minutes it runs these jobs (`worker/jobs.ts`), each
-safe to run at any time and more than once:
+after sending. For sign-in codes it stops retrying and clears the text as soon
+as it sees the code has expired. Every ten minutes it runs these jobs
+(`worker/jobs.ts`), each safe to run at any time and more than once:
 
 | Job                | What it does                                                           |
 | ------------------ | ---------------------------------------------------------------------- |

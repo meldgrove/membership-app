@@ -11,14 +11,14 @@ export function signInCodeEmail(locale: Locale, code: string): Email {
   return locale === "de"
     ? {
         kind: "sign_in_code",
-        subject: `${code} ist dein Anmeldecode`,
+        subject: `Dein Anmeldecode für ${APP_NAME}`,
         paragraphs: [`Mit diesem Code meldest du dich bei ${APP_NAME} an:`],
         code,
         note: "Der Code gilt 10 Minuten. Gib ihn nie weiter. Du wolltest dich nicht anmelden? Dann ignoriere diese E-Mail.",
       }
     : {
         kind: "sign_in_code",
-        subject: `${code} is your sign-in code`,
+        subject: `Your sign-in code for ${APP_NAME}`,
         paragraphs: [`Use this code to sign in to ${APP_NAME}:`],
         code,
         note: "The code works for 10 minutes. Never share it. If you did not want to sign in, ignore this email.",
