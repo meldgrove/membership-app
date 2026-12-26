@@ -30,6 +30,7 @@ const PASSKEY_PATHS = new Set(["/passkey/verify-authentication", "/passkey/verif
 const PASSKEY_CHANGES = new Set([
   "/passkey/generate-register-options",
   "/passkey/verify-registration",
+  "/passkey/update-passkey",
   "/passkey/delete-passkey",
 ]);
 

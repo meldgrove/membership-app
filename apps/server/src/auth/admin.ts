@@ -2,6 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { and, eq, gt, lt, sql } from "drizzle-orm";
+import { parseLocalPath } from "@membership/shared/local-path";
 import type { AdminRole } from "@membership/shared/roles";
 import type { Locale } from "@membership/shared/dimensions";
 import { config, isSecure } from "../config";
@@ -45,9 +46,8 @@ export type Admin = {
 
 /** Only paths of the admin app itself. */
 export function safePath(path: string | undefined): string {
-  if (!path || !path.startsWith("/") || path.startsWith("//") || path.includes("\\")) return "/";
-  const url = new URL(path, "http://admin.invalid");
-  return url.host === "admin.invalid" ? url.pathname + url.search : "/";
+  const url = parseLocalPath(path);
+  return url ? url.pathname + url.search : "/";
 }
 
 /** Step 1. */
@@ -69,11 +69,20 @@ export async function createAdminHandoff(person: Person, state: string): Promise
   const code = token();
   const db = getDb();
   await db.delete(adminHandoffs).where(lt(adminHandoffs.expiresAt, sql`now()`));
-  await db.insert(adminHandoffs).values({
-    codeHash: hash(code),
-    stateHash: hash(state),
-    userId: person.id,
-    expiresAt: new Date(Date.now() + HANDOFF_SECONDS * 1000),
+  await db.transaction(async (tx) => {
+    // Keep the role until the code is issued, so removal can revoke it.
+    const [user] = await tx
+      .select({ role: users.adminRole })
+      .from(users)
+      .where(eq(users.id, person.id))
+      .for("share");
+    if (!user?.role) throw forbidden("This account has no access to the admin app");
+    await tx.insert(adminHandoffs).values({
+      codeHash: hash(code),
+      stateHash: hash(state),
+      userId: person.id,
+      expiresAt: new Date(Date.now() + HANDOFF_SECONDS * 1000),
+    });
   });
   return `${config().ADMIN_URL}/api/auth/callback?${new URLSearchParams({ code, state })}`;
 }
@@ -86,29 +95,35 @@ export async function finishAdminSignIn(c: Context) {
   const state = c.req.query("state") ?? "";
   const failed = () => c.redirect("/sign-in-failed");
   if (!expected || !timingSafeEqual(Buffer.from(hash(expected)), Buffer.from(hash(state)))) return failed();
-  const db = getDb();
-  // Deleting it is what makes the code work only once.
-  const [handoff] = await db
-    .delete(adminHandoffs)
-    .where(
-      and(
-        eq(adminHandoffs.codeHash, hash(c.req.query("code") ?? "")),
-        eq(adminHandoffs.stateHash, hash(state)),
-        gt(adminHandoffs.expiresAt, sql`now()`),
-      ),
-    )
-    .returning();
-  if (!handoff) return failed();
-  const [user] = await db.select().from(users).where(eq(users.id, handoff.userId));
-  if (!user?.adminRole) return failed();
-  const session = token();
-  await db.delete(adminSessions).where(lt(adminSessions.expiresAt, sql`now()`));
-  await db.insert(adminSessions).values({
-    tokenHash: hash(session),
-    userId: user.id,
-    expiresAt: new Date(Date.now() + SESSION_HOURS * 3_600_000),
+  const match = and(
+    eq(adminHandoffs.codeHash, hash(c.req.query("code") ?? "")),
+    eq(adminHandoffs.stateHash, hash(state)),
+    gt(adminHandoffs.expiresAt, sql`clock_timestamp()`),
+  );
+  const session = await getDb().transaction(async (tx) => {
+    // Lock the user first, just as removeAdmin does. Revocation then sees
+    // either the pending code or the completed session.
+    const [row] = await tx
+      .select({ user: users })
+      .from(users)
+      .innerJoin(adminHandoffs, eq(users.id, adminHandoffs.userId))
+      .where(match)
+      .for("share", { of: users });
+    if (!row?.user.adminRole) return null;
+    // Only one callback may consume the code.
+    const [used] = await tx.delete(adminHandoffs).where(match).returning();
+    if (!used) return null;
+    const value = token();
+    await tx.delete(adminSessions).where(lt(adminSessions.expiresAt, sql`now()`));
+    await tx.insert(adminSessions).values({
+      tokenHash: hash(value),
+      userId: row.user.id,
+      expiresAt: new Date(Date.now() + SESSION_HOURS * 3_600_000),
+    });
+    await audit(tx, { category: "security", action: "sign_in.admin", actor: row.user });
+    return value;
   });
-  await audit(db, { category: "security", action: "sign_in.admin", actor: user });
+  if (!session) return failed();
   setCookie(c, cookieName(SESSION_COOKIE), session, { ...cookieOptions(), maxAge: SESSION_HOURS * 3600 });
   return c.redirect(safePath(rest.join(".")));
 }

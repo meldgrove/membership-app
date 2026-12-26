@@ -15,8 +15,11 @@ open and how long they stay open is set in the admin app, under settings.
 | `SMTP_URL`     | The mail server: `smtp://user:password@host:587` (STARTTLS) or `smtps://user:password@host:465`. Percent-encode special characters in the password.                |
 | `MAIL_FROM`    | Sender of every email, e.g. `Community <community@example.org>`.                                                                                                   |
 
-In production, `APP_URL` and `ADMIN_URL` must use `https`, and the example
-`AUTH_SECRET` is refused.
+The hostnames of `APP_URL` and `ADMIN_URL` must differ, even on different ports.
+In production both must use `https`, and the example `AUTH_SECRET` is refused.
+Production mail requires STARTTLS with `smtp://` or TLS from the start with
+`smtps://`. The mail server needs a trusted certificate for its hostname.
+Development and tests can use Mailpit without TLS.
 
 ## Optional
 

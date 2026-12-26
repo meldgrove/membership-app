@@ -2,7 +2,16 @@ import { desc, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { getDb } from "../db/client";
 import { adminSessions, auditLog, emails, passkeys, users } from "../db/schema";
-import { admin, createOrganization, createUser, member, memberCookie, resetDatabase } from "../test/helpers";
+import {
+  admin,
+  adminCookie,
+  createOrganization,
+  createUser,
+  member,
+  memberCookie,
+  resetDatabase,
+} from "../test/helpers";
+import { AUTH_ROUTES } from "./auth";
 
 beforeEach(resetDatabase);
 
@@ -113,6 +122,41 @@ describe("the way into the admin app", () => {
     expect(await getDb().$count(adminSessions)).toBe(1);
   });
 
+  it("falls back to the admin home when a normalized return path is ambiguous", async () => {
+    const user = await createUser({ adminRole: "admin" });
+    const { state, cookie } = await start("/inbox/..//other.example.org");
+    const { body } = await handoff(await memberCookie(user.id, { method: "passkey" }), state);
+    expect((await callback(body.url, cookie)).headers.get("location")).toBe("/");
+  });
+
+  it("creates just one session when two callbacks arrive together", async () => {
+    const user = await createUser({ adminRole: "admin" });
+    const { state, cookie } = await start();
+    const { body } = await handoff(await memberCookie(user.id, { method: "passkey" }), state);
+    const results = await Promise.all([callback(body.url, cookie), callback(body.url, cookie)]);
+    expect(results.map((result) => result.headers.get("location")).sort()).toEqual([
+      "/inbox?type=message",
+      "/sign-in-failed",
+    ]);
+    expect(await getDb().$count(adminSessions)).toBe(1);
+  });
+
+  it("revokes pending codes as well as sessions when an admin loses access", async () => {
+    const organization = await createOrganization();
+    const user = await createUser({ organizationId: organization.id, adminRole: "admin" });
+    const owner = await adminCookie((await createUser({ adminRole: "superadmin" })).id);
+    const { state, cookie } = await start();
+    const { body } = await handoff(await memberCookie(user.id, { method: "passkey" }), state);
+    expect((await admin("DELETE", `/api/v1/admins/${user.id}`, { cookie: owner })).status).toBe(200);
+    const restored = await admin("POST", "/api/v1/admins", {
+      cookie: owner,
+      body: { email: user.email, name: user.name, role: "admin", locale: user.locale },
+    });
+    expect(restored.status).toBe(201);
+    expect((await callback(body.url, cookie)).headers.get("location")).toBe("/sign-in-failed");
+    expect(await getDb().$count(adminSessions, eq(adminSessions.userId, user.id))).toBe(0);
+  });
+
   it("needs a passkey sign-in of the last ten minutes", async () => {
     const user = await createUser({ adminRole: "superadmin" });
     const { state } = await start();
@@ -154,19 +198,40 @@ it("does not let an email sign-in change an admin's passkeys", async () => {
       cookie: await memberCookie(user.id, { method }),
     });
   expect((await register("email")).status).toBe(200);
-  await getDb().insert(passkeys).values({
-    userId: user.id,
-    credentialID: "one",
-    publicKey: "key",
-    counter: 0,
-    deviceType: "singleDevice",
-    backedUp: false,
-  });
+  const [key] = await getDb()
+    .insert(passkeys)
+    .values({
+      userId: user.id,
+      credentialID: "one",
+      publicKey: "key",
+      counter: 0,
+      deviceType: "singleDevice",
+      backedUp: false,
+    })
+    .returning();
   expect((await register("email")).status).toBe(403);
   expect((await register("passkey")).status).toBe(200);
+  const rename = async (method: "email" | "passkey") =>
+    member("POST", "/api/auth/passkey/update-passkey", {
+      cookie: await memberCookie(user.id, { method }),
+      body: { id: key!.id, name: "Laptop" },
+    });
+  expect((await rename("email")).status).toBe(403);
+  expect((await rename("passkey")).status).toBe(200);
 });
 
 describe("two apps in one server", () => {
+  it("requires the member origin on every authentication write, even before sign-in", async () => {
+    for (const [method, route] of AUTH_ROUTES) {
+      if (method !== "POST") continue;
+      for (const origin of ["", "null", "http://admin.localhost:5181"]) {
+        const response = await member(method, `/api/auth${route}`, { headers: { origin }, body: {} });
+        expect(response.status, route).toBe(403);
+        expect(response.headers.get("cache-control")).toBe("private, no-store");
+      }
+    }
+  });
+
   it("keeps each API and session on its own host", async () => {
     const organization = await createOrganization();
     const user = await createUser({ organizationId: organization.id, adminRole: "superadmin" });
