@@ -12,9 +12,10 @@ import type {
 } from "@membership/shared/api/member";
 import { audit, type LogActor } from "../core/audit";
 import { addDays, addMonths, dayOf, today } from "../core/dates";
+import { organizationState } from "../core/organization";
 import { getSettings } from "../core/settings";
 import type { DbOrTx, Tx } from "../db/client";
-import { answers, rounds, statements, users } from "../db/schema";
+import { answers, organizations, rounds, statements, users } from "../db/schema";
 import { sendEmail } from "../email/enqueue";
 import { conflict, notFound, validationError } from "../http/errors";
 import { lockOrganization } from "./people";
@@ -89,7 +90,10 @@ export async function roundSummary(db: DbOrTx, round: { id: string; organization
 }
 
 /** The day the round after this one opens. */
-export const nextRoundDay = (closedAt: Date, everyMonths: number) => addMonths(dayOf(closedAt), everyMonths);
+const nextRoundDay = (closedAt: Date, everyMonths: number) => addMonths(dayOf(closedAt), everyMonths);
+
+export const roundIsDue = (closedAt: Date | null, everyMonths: number) =>
+  closedAt !== null && nextRoundDay(closedAt, everyMonths) <= today();
 
 export async function roundList(
   db: DbOrTx,
@@ -160,19 +164,36 @@ export function emailRecipients(tx: Tx, organizationId: string, role?: MemberRol
     .for("key share");
 }
 
-/** Opens a round and tells the leads, who answer it. Without `actor`, the app did it. */
-export async function openRound(tx: Tx, organizationId: string, actor?: LogActor): Promise<Round> {
-  const organization = await lockOrganization(tx, organizationId);
-  const [newest] = await tx
+/** Locks an organization if its membership is active. */
+export async function lockActiveOrganization(tx: Tx, organizationId: string) {
+  const [row] = await tx
     .select()
+    .from(organizations)
+    .where(eq(organizations.id, organizationId))
+    .for("update");
+  return row && organizationState(row) === "active" ? row : undefined;
+}
+
+/** A lead can open early. The worker skips an organization that is no longer due. */
+export function openRound(tx: Tx, organizationId: string, actor: LogActor): Promise<Round>;
+export function openRound(tx: Tx, organizationId: string): Promise<Round | undefined>;
+export async function openRound(tx: Tx, organizationId: string, actor?: LogActor) {
+  const organization = actor
+    ? await lockOrganization(tx, organizationId)
+    : await lockActiveOrganization(tx, organizationId);
+  if (!organization) return;
+  const [newest] = await tx
+    .select({ number: rounds.number, closedAt: rounds.closedAt })
     .from(rounds)
     .where(ofOrganization(organizationId))
     .orderBy(desc(rounds.number))
     .limit(1);
-  if (newest && !newest.closedAt) throw conflict("A round is already open", "round_open");
+  if (actor && newest && !newest.closedAt) throw conflict("A round is already open", "round_open");
+  const { roundDays, roundEveryMonths } = await getSettings(tx);
+  if (!actor && (!newest || !roundIsDue(newest.closedAt, roundEveryMonths))) return;
+
   const copy = await activeStatements(tx);
   if (copy.length === 0) throw conflict("There are no statements to answer yet", "no_statements");
-  const { roundDays } = await getSettings(tx);
   const [round] = await tx
     .insert(rounds)
     .values({

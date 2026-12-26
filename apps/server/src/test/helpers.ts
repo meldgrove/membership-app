@@ -1,9 +1,10 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { sql } from "drizzle-orm";
+import { vi } from "vitest";
 import type { AdminRole, MemberRole } from "@membership/shared/roles";
 import { forgetActivity } from "../auth/member";
 import { addDays, today } from "../core/dates";
-import { getDb } from "../db/client";
+import { getDb, type Tx } from "../db/client";
 import { adminSessions, organizations, sessions, statements, users } from "../db/schema";
 import { DIMENSIONS } from "@membership/shared/dimensions";
 import { createApp } from "../http/app";
@@ -17,6 +18,15 @@ export async function resetDatabase() {
     sql.raw(`truncate table ${rows.map((row) => row.name).join(", ")} restart identity cascade`),
   );
   forgetActivity();
+}
+
+/** Let a concurrent request reach the lock held by this transaction. */
+export async function waitForLockWaiter(tx: Tx) {
+  await vi.waitFor(async () => {
+    const { rows } = await tx.execute(sql`
+      select 1 from pg_locks where not granted and pg_backend_pid() = any(pg_blocking_pids(pid))`);
+    if (!rows.length) throw new Error("No other transaction is waiting for this lock yet");
+  });
 }
 
 export async function createOrganization(values: Partial<typeof organizations.$inferInsert> = {}) {
