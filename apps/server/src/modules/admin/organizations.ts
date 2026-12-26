@@ -18,7 +18,7 @@ import {
   organizationDetail,
   updateOrganization,
 } from "../../services/organizations";
-import { invitePeople, lockOrganization, type By } from "../../services/people";
+import { invitePeople, type By } from "../../services/people";
 
 const router = new Hono<AdminEnv>();
 const by = (admin: Admin): By => ({ actor: admin, category: "admin" });
@@ -63,9 +63,7 @@ router.post("/organizations/:id/members", async (c) => {
   const admin = requireAdmin(c);
   const id = idParam(c);
   const person = await jsonBody(c, adminInviteSchema);
-  await getDb().transaction(async (tx) =>
-    invitePeople(tx, await lockOrganization(tx, id), [person], by(admin)),
-  );
+  await getDb().transaction((tx) => invitePeople(tx, id, [person], by(admin)));
   await refreshInbox();
   return c.json(await organizationDetail(getDb(), id), 201);
 });

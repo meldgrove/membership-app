@@ -1,5 +1,5 @@
-import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { eq, sql } from "drizzle-orm";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { addDays, today } from "../../core/dates";
 import { getDb } from "../../db/client";
 import {
@@ -12,7 +12,14 @@ import {
   sessions,
   users,
 } from "../../db/schema";
-import { admin, createOrganization, createUser, memberCookie, resetDatabase } from "../../test/helpers";
+import {
+  admin,
+  createOrganization,
+  createUser,
+  member,
+  memberCookie,
+  resetDatabase,
+} from "../../test/helpers";
 import { closedRound, createRun, openRound, signIn } from "./test-data";
 
 let cookie: string;
@@ -193,6 +200,45 @@ describe("members", () => {
     ]);
     expect((await api("GET", "/members?status=invited&role=member")).body.total).toBe(1);
     expect((await api("GET", "/members?q=BEN")).body.items).toHaveLength(1);
+  });
+
+  it("uses the current role after waiting for a membership change", async () => {
+    const organization = await createOrganization();
+    const person = await createUser({ organizationId: organization.id });
+    const previous = await createUser({ organizationId: organization.id, role: "lead" });
+    let demote!: ReturnType<typeof api>;
+    await getDb().transaction(async (tx) => {
+      await tx.select().from(organizations).where(eq(organizations.id, organization.id)).for("update");
+      demote = api("PATCH", `/members/${person.id}`, { role: "member" });
+      // Hold the first change open until the second one is waiting for it.
+      await vi.waitFor(async () => {
+        const { rows } = await tx.execute(sql`
+          select 1 from pg_locks where not granted and pg_backend_pid() = any(pg_blocking_pids(pid))`);
+        expect(rows).toHaveLength(1);
+      });
+      await tx.update(users).set({ role: "lead" }).where(eq(users.id, person.id));
+      await tx.update(users).set({ role: "member" }).where(eq(users.id, previous.id));
+    });
+    expect((await demote).body).toMatchObject({ error: { code: "last_lead" } });
+  });
+
+  it("fills the last seat once when a lead and an admin invite at the same time", async () => {
+    const organization = await createOrganization({ seats: 2 });
+    const lead = await createUser({ organizationId: organization.id, role: "lead" });
+    const leadCookie = await memberCookie(lead.id);
+    const results = await Promise.all([
+      member("POST", "/api/v1/team", { cookie: leadCookie, body: { emails: ["one@example.org"] } }),
+      api("POST", `/organizations/${organization.id}/members`, {
+        email: "two@example.org",
+        role: "member",
+        locale: "en",
+      }),
+    ]);
+    expect(results.map(({ status }) => status).sort()).toEqual([201, 409]);
+    expect(results.find(({ status }) => status === 409)!.body.error.code).toBe("no_seats");
+    expect(await getDb().$count(users, eq(users.organizationId, organization.id))).toBe(2);
+    expect(await getDb().$count(emails, eq(emails.kind, "invitation"))).toBe(1);
+    expect(await actions()).toEqual(["member.invited"]);
   });
 
   it("keeps a lead, the answers of an open round, and admins", async () => {
