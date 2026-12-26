@@ -7,7 +7,10 @@ import { DEFAULT_EXPERIMENTS } from "../../content/experiments";
 import { addDays, today } from "../../core/dates";
 import { getDb } from "../../db/client";
 import { answers, auditLog, experiments, organizations, rounds, runs } from "../../db/schema";
+import { reportData } from "../../services/report-data";
 import {
+  admin,
+  adminCookie,
   createOrganization,
   createStatements,
   createUser,
@@ -117,7 +120,7 @@ describe("results", () => {
     expect((await get(cookie, "/results")).body.peers).toEqual(all(null));
   });
 
-  it("count five peers separately for each dimension, using only their latest scores", async () => {
+  it("require five scores per dimension for analytics and five other scores for members", async () => {
     const { organization, cookie } = await lead();
     await closedRound(organization.id, 1, 1);
     for (let index = 0; index < 4; index++) await closedRound((await createOrganization()).id, 1, 3);
@@ -127,10 +130,19 @@ describe("results", () => {
     const ended = await createOrganization({ membershipEnd: addDays(today(), -1) });
     await closedRound(ended.id, 1, 5);
 
+    // Five organizations scored people, but only four are peers.
+    const adminSession = await adminCookie((await createUser({ adminRole: "admin" })).id);
+    const analytics = await admin("GET", "/api/v1/analytics", { cookie: adminSession });
+    expect(analytics.body.scores.people).toBeCloseTo(2.6);
     const peers = { ...all(3), people: null };
     expect((await get(cookie, "/results")).body.peers).toEqual(peers);
     expect((await get(cookie, "/home")).body.results.peers).toEqual(peers);
     expect((await get(cookie, "/results/dimensions/people")).body.peers).toBeNull();
+    expect((await reportData(getDb(), organization))?.peers).toEqual(peers);
+
+    await closedRound(fifth.id, 3, 3);
+    expect((await get(cookie, "/results")).body.peers).toEqual(all(3));
+    expect((await reportData(getDb(), organization))?.peers).toEqual(all(3));
   });
 
   it("stay inside the organization", async () => {
