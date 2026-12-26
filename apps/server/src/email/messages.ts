@@ -96,3 +96,17 @@ export function adminInvitationEmail(locale: Locale): Email {
         note: "The first time, you sign in with a code by email and then set up a passkey.",
       };
 }
+
+/** Sent right away from the admin app's integrations, not through the queue. */
+export function testEmail(locale: Locale): EmailContent {
+  const { APP_NAME } = config();
+  return locale === "de"
+    ? {
+        subject: `Test-E-Mail von ${APP_NAME}`,
+        paragraphs: ["Hallo,", `mit diesen Einstellungen kann ${APP_NAME} E-Mails verschicken.`],
+      }
+    : {
+        subject: `Test email from ${APP_NAME}`,
+        paragraphs: ["Hello,", `${APP_NAME} can send emails with these settings.`],
+      };
+}

@@ -99,7 +99,7 @@ which does. Members need none, because a code by email always signs them in.
 | Members     | The answers and results of their organization. The average of other organizations only when at least 5 others have a score.                  |
 | Leads       | The same. They answer and send the questionnaire, open rounds, invite people and choose the focus.                                           |
 | Admins      | Organizations, members, how many statements are answered, experiments and messages to the team. Scores only of closed rounds. Never answers. |
-| Superadmins | The same, plus admins, settings and the log. Only they delete organizations.                                                                 |
+| Superadmins | The same, plus admins, settings, integrations and the log. Only they delete organizations.                                                   |
 
 Where these rules are enforced:
 
@@ -134,6 +134,26 @@ Where these rules are enforced:
    outcome.
 
 A membership that is paused or has ended is read-only.
+
+## Integrations
+
+The admin app has a page for services the app is connected to, with one card
+each and for superadmins only. The first one is the mail server for all emails
+(`email/mailer.ts`, `services/integrations.ts`).
+
+- `SMTP_URL` and `MAIL_FROM` are the default. They stay required, because the
+  first superadmin needs an email to sign in. Settings from the admin app are
+  used instead of them, in every process from the next email on.
+- New settings are saved only after the mail server has accepted a test email to
+  the superadmin. With wrong ones nobody would get a sign-in code, and nobody
+  could correct them. Going back to the default is tested in the same way.
+- The password is encrypted with a key derived from `AUTH_SECRET` and never sent
+  to the browser. It is kept only while mail server, port, encryption and user
+  stay the same, so it cannot be sent to another server. After a change of
+  `AUTH_SECRET` it cannot be read; the default applies until it is entered again.
+- Whoever chooses the mail server could read sign-in codes and sign in as a
+  member. That opens nothing an admin could not reach before by inviting an
+  address of their own to an organization, and both are in the log.
 
 ## The worker
 

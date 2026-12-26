@@ -88,8 +88,13 @@ direct TLS on port 465, or the equivalent on your chosen port. It needs a
 trusted certificate for the configured hostname. If the worker cannot establish
 an encrypted connection, it sends no mail, including sign-in codes.
 
+Superadmins can change the mail server and the sender in the admin app, under
+integrations, without a restart. The app sends a test email first and saves
+only what works. These settings need the same encryption in production. The test
+email comes from the `web` container, so it must reach the mail server too.
+
 Use SPF and DKIM records in DNS to authorize the mail server for the domain of
-`MAIL_FROM`. This helps keep sign-in codes out of spam.
+the sender. This helps keep sign-in codes out of spam.
 
 The worker retries temporary failures for about two and a half hours. For
 sign-in codes, retries stop when the code expires after ten minutes. The admin
@@ -154,7 +159,13 @@ membership app.
 - `Unknown host` in the browser: the address is neither `APP_URL` nor
   `ADMIN_URL`, or the proxy changes the `Host` header.
 - No email arrives: look for `email not sent` in the worker's log. The reason is
-  in the database column `emails.last_error`.
+  in the database column `emails.last_error`. If a mail server set in the admin
+  app stopped working and nobody can sign in any more, go back to `SMTP_URL`:
+
+  ```sh
+  docker compose exec postgres psql -U membership -c "delete from settings where key = 'email'"
+  ```
+
 - An admin lost every passkey: a backup code brings them back in. Without one,
   make sure that it is really this person, then delete the passkeys in the
   database. The person signs in with a code by email and creates a new one:

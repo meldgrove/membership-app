@@ -1,6 +1,12 @@
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { z } from "zod";
-import type { AdminList, newAdminSchema, Settings } from "@membership/shared/api/admin";
+import type {
+  AdminList,
+  EmailIntegration,
+  EmailSettings,
+  newAdminSchema,
+  Settings,
+} from "@membership/shared/api/admin";
 import type { AdminRole } from "@membership/shared/roles";
 import { api } from "@membership/client/api";
 
@@ -43,4 +49,28 @@ export function useSaveSettings() {
       void queryClient.invalidateQueries({ queryKey: settingsQuery.queryKey });
     },
   });
+}
+
+export const emailQuery = queryOptions({
+  queryKey: ["integrations", "email"],
+  queryFn: ({ signal }) => api.get<EmailIntegration>("/integrations/email", undefined, { signal }),
+});
+
+/** Saves the settings; `null` goes back to those of the server. */
+export function useChangeEmail() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (settings: EmailSettings | null) =>
+      settings
+        ? api.put<EmailIntegration>("/integrations/email", settings)
+        : api.delete<EmailIntegration>("/integrations/email"),
+    onSuccess: (result) => {
+      queryClient.setQueryData(emailQuery.queryKey, result);
+      void queryClient.invalidateQueries({ queryKey: ["log"] });
+    },
+  });
+}
+
+export function useTestEmail() {
+  return useMutation({ mutationFn: () => api.post("/integrations/email/test") });
 }

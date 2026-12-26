@@ -35,6 +35,8 @@ export const LOG_ACTIONS = [
   "content.experiment_updated",
   "content.experiment_deleted",
   "settings.updated",
+  "settings.email_updated",
+  "settings.email_reset",
   "admin.added",
   "admin.role_changed",
   "admin.removed",

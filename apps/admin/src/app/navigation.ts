@@ -15,6 +15,7 @@ export const navMessages = defineMessages({
     management: "Verwaltung",
     admins: "Admins",
     rounds: "Runden",
+    integrations: "Integrationen",
     log: "Protokoll",
     profile: "Einstellungen",
     message: "Nachricht",
@@ -36,6 +37,7 @@ export const navMessages = defineMessages({
     management: "Management",
     admins: "Admins",
     rounds: "Rounds",
+    integrations: "Integrations",
     log: "Log",
     profile: "Settings",
     message: "Message",
@@ -77,6 +79,7 @@ export const NAVIGATION: { key?: NavKey; role?: AdminRole; items: NavEntry[] }[]
     items: [
       { key: "admins", href: "/settings/admins" },
       { key: "rounds", href: "/settings/rounds" },
+      { key: "integrations", href: "/settings/integrations" },
       { key: "log", href: "/log" },
     ],
   },

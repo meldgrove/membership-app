@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { smtpUrl } from "./deliver";
+import { smtpUrl } from "./mailer";
 import { signInCodeEmail } from "./messages";
 import { renderEmail } from "./render";
 

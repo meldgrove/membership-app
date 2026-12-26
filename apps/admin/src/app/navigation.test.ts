@@ -12,5 +12,6 @@ it("knows where a page sits", () => {
     { key: "experiments", href: "/content/experiments" },
     { key: "newExperiment" },
   ]);
+  expect(crumbsFor("/settings/integrations")).toEqual([{ key: "integrations" }]);
   expect(crumbsFor("/nowhere")).toEqual([]);
 });

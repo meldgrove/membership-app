@@ -3,6 +3,7 @@ import { appRoute, superadminOnly } from "@/routes/app";
 
 const AdminsPage = lazyRouteComponent(() => import("./admins-page"), "AdminsPage");
 const RoundSettingsPage = lazyRouteComponent(() => import("./rounds-page"), "RoundSettingsPage");
+const IntegrationsPage = lazyRouteComponent(() => import("./integrations-page"), "IntegrationsPage");
 
 export const routes = [
   createRoute({
@@ -23,5 +24,11 @@ export const routes = [
     path: "/settings/rounds",
     ...superadminOnly,
     component: RoundSettingsPage,
+  }),
+  createRoute({
+    getParentRoute: () => appRoute,
+    path: "/settings/integrations",
+    ...superadminOnly,
+    component: IntegrationsPage,
   }),
 ] as const;

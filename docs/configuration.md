@@ -2,7 +2,7 @@
 
 Every environment variable. Blank values count as unset. The server checks them
 when it starts and names each one that is missing or wrong. How often rounds
-open and how long they stay open is set in the admin app, under settings.
+open and how long they stay open is set in the admin app, under rounds.
 
 ## Required
 
@@ -20,6 +20,11 @@ In production both must use `https`, and the example `AUTH_SECRET` is refused.
 Production mail requires STARTTLS with `smtp://` or TLS from the start with
 `smtps://`. The mail server needs a trusted certificate for its hostname.
 Development and tests can use Mailpit without TLS.
+
+`SMTP_URL` and `MAIL_FROM` are the default for emails. A superadmin can set
+another mail server and sender in the admin app, under integrations; those are
+used instead. The password entered there is encrypted with `AUTH_SECRET`: after
+changing that, enter it again.
 
 ## Optional
 
