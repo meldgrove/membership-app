@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ApiError } from "@membership/client/api";
 import type { Answer } from "@membership/shared/scoring";
-import { AnswerQueue } from "./answer-queue";
+import { AnswerQueue, beginAnswerRead } from "./answer-queue";
 
 type Call = { id: string; value: Answer; resolve: () => void; reject: (error: unknown) => void };
 
@@ -24,6 +24,22 @@ it("shows a choice at once and counts it as unsaved until the server confirms", 
   calls[0]!.resolve();
   await flush();
   expect(queue.getState()).toMatchObject({ chosen: { a: 4 }, unsaved: 0 });
+});
+
+it("keeps local edits over older reads but accepts later changes from another lead", async () => {
+  const { calls, queue } = setup();
+  queue.choose("a", 2);
+  queue.choose("b", null);
+  const earlier = { read: beginAnswerRead(), answers: { a: 1, b: 3 } };
+  expect(queue.answersFor(earlier)).toEqual({ a: 2, b: null });
+  calls[0]!.resolve();
+  await flush();
+  expect(queue.answersFor(earlier)).toEqual({ a: 2, b: null });
+
+  const later = { read: beginAnswerRead(), answers: { a: 5, b: 3 } };
+  expect(queue.answersFor(later)).toEqual({ a: 5, b: null });
+  queue.choose("a", "not_applicable");
+  expect(queue.answersFor(later)).toEqual({ a: "not_applicable", b: null });
 });
 
 it("sends one request per statement at a time, and the last choice wins", async () => {

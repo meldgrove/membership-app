@@ -35,7 +35,7 @@ import { QueryView, Section, TextLink } from "@/components/parts";
 import { AnswerText } from "@/components/scores";
 import { common } from "@/lib/common";
 import { AnswerQueue, type Answers, type QueueState } from "./answer-queue";
-import { questionnaireQuery, roundsQuery, saveAnswer, useSubmit } from "./api";
+import { questionnaireQuery, roundsQuery, saveAnswer, useSubmit, type LoadedQuestionnaire } from "./api";
 import { messages } from "./messages";
 import { RoundProgress } from "./check-page";
 import { questionnaireRoute } from "./routes";
@@ -66,7 +66,7 @@ function CheckPageFrame(props: { round: RoundSummary; children: ReactNode }) {
   );
 }
 
-function useAnswers(questionnaire: Questionnaire) {
+function useAnswers(questionnaire: LoadedQuestionnaire) {
   const roundId = questionnaire.round.id;
   const client = useQueryClient();
   const [queue] = useState(
@@ -89,8 +89,7 @@ function useAnswers(questionnaire: Questionnaire) {
   useEffect(() => {
     if (code) void client.invalidateQueries({ queryKey: questionnaireQuery(roundId).queryKey });
   }, [code, client, roundId]);
-  const answers: Answers = { ...questionnaire.answers, ...state.chosen };
-  return { queue, state, answers };
+  return { queue, state, answers: queue.answersFor(questionnaire) };
 }
 
 /** The seven areas as a progress bar whose parts are links. */
@@ -383,7 +382,7 @@ function Review(props: { roundId: string; steps: Step[]; answers: Answers; queue
   );
 }
 
-function QuestionnaireForm({ questionnaire }: { questionnaire: Questionnaire }) {
+function QuestionnaireForm({ questionnaire }: { questionnaire: LoadedQuestionnaire }) {
   const t = useT(messages);
   const tc = useT(common);
   const { queue, state, answers } = useAnswers(questionnaire);
@@ -517,7 +516,7 @@ function AnswerView({ questionnaire }: { questionnaire: Questionnaire }) {
   );
 }
 
-function QuestionnaireView({ questionnaire }: { questionnaire: Questionnaire }) {
+function QuestionnaireView({ questionnaire }: { questionnaire: LoadedQuestionnaire }) {
   const may = useMay();
   if (questionnaire.round.status === "closed") return <Finished questionnaire={questionnaire} />;
   return may.lead ? (

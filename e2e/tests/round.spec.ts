@@ -91,3 +91,30 @@ test("a member sees the answers, and another lead goes on and sends them", async
   await page.goto("/results");
   await expect(page.getByRole("table").filter({ hasText: "Governance" }).first()).toContainText("2,0");
 });
+
+test("a lead sees another lead’s later answer when returning to the open form", async ({ page, browser }) => {
+  const { id: organizationId } = await addOrganization();
+  const first = await addPerson({ name: "Lead A", organizationId, role: "lead" });
+  const second = await addPerson({ name: "Lead B", organizationId, role: "lead" });
+  await addOpenRound(organizationId);
+  await signIn(page, first);
+  await page.goto("/check");
+  await page.getByRole("link", { name: "KI-Check ausfüllen" }).click();
+  await page.getByRole("button", { name: "Los geht’s" }).click();
+  await page.getByRole("radio", { name: "2, trifft eher nicht zu" }).first().check();
+  await expect(page.getByRole("status").filter({ hasText: "Gespeichert" })).toBeVisible();
+
+  const other = await browser.newPage();
+  await signIn(other, second);
+  await other.goto(page.url());
+  await other.getByRole("radio", { name: "5, trifft voll zu" }).first().check();
+  await expect(other.getByRole("status").filter({ hasText: "Gespeichert" })).toBeVisible();
+  await other.close();
+
+  // Return to the still-mounted questionnaire after the cached answers have gone stale.
+  await page.clock.setFixedTime(Date.now() + 30_000);
+  const refreshed = page.waitForResponse("**/questionnaire");
+  await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+  await refreshed;
+  await expect(page.getByRole("radio", { name: "5, trifft voll zu" }).first()).toBeChecked();
+});
