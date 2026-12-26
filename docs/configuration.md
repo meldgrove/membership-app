@@ -44,9 +44,13 @@ In production, `APP_URL` and `ADMIN_URL` must use `https`, and the example
 
 ## Only for development
 
-| Variable                | Default                                          | Description                                                                    |
-| ----------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------ |
-| `MEMBERSHIP_SERVER_URL` | `http://localhost:3040`                          | Where the two Vite servers send API requests.                                  |
-| `VITE_PORT`             | `5180`, `5181`                                   | Port of a Vite server; the membership app has 5180, the admin app 5181.        |
-| `VITE_CACHE_DIR`        | `node_modules/.vite`                             | A separate cache, to run several checkouts at once.                            |
-| `TEST_DATABASE_URL`     | database `membership_test` of `compose.dev.yaml` | The database of the integration tests. It is dropped and created on every run. |
+| Variable                | Default                                          | Description                                                             |
+| ----------------------- | ------------------------------------------------ | ----------------------------------------------------------------------- |
+| `MEMBERSHIP_SERVER_URL` | `http://localhost:3040`                          | Where the two Vite servers send API requests.                           |
+| `VITE_PORT`             | `5180`, `5181`                                   | Port of a Vite server; the membership app has 5180, the admin app 5181. |
+| `VITE_CACHE_DIR`        | `node_modules/.vite`                             | A separate cache, to run several checkouts at once.                     |
+| `TEST_DATABASE_URL`     | database `membership_test` of `compose.dev.yaml` | The integration tests drop and recreate this database on every run.     |
+
+Use a dedicated database with a name ending in `_test`. The name can contain up
+to 63 lowercase ASCII letters, digits or underscores and must start with a
+letter or underscore.
