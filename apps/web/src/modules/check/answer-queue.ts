@@ -3,6 +3,11 @@ import { ApiError } from "@membership/client/api";
 
 export type Answers = Record<string, Answer>;
 
+// Number reads when they start. A response can arrive after a save even though
+// the server read the old answer. The order only matters within this tab.
+let lastRead = 0;
+export const beginAnswerRead = () => ++lastRead;
+
 export type QueueState = {
   /** What was chosen here, saved or not. */
   chosen: Answers;
@@ -26,6 +31,7 @@ const isTemporary = (error: unknown) =>
  */
 export class AnswerQueue {
   private pending = new Map<string, Answer>();
+  private confirmedThrough = new Map<string, number>();
   private sending = new Set<string>();
   private failures = 0;
   private paused = false;
@@ -41,6 +47,15 @@ export class AnswerQueue {
     this.listeners.add(listener);
     return () => void this.listeners.delete(listener);
   };
+
+  /** A later read includes our save or a newer choice from another lead. */
+  answersFor({ answers, read }: { answers: Answers; read: number }): Answers {
+    const visible = { ...answers };
+    for (const [id, value] of Object.entries(this.state.chosen)) {
+      if (this.pending.has(id) || this.confirmedThrough.get(id)! >= read) visible[id] = value;
+    }
+    return visible;
+  }
 
   choose(statementId: string, value: Answer) {
     this.pending.set(statementId, value);
@@ -93,7 +108,10 @@ export class AnswerQueue {
     const recovered = this.failures > 0;
     this.failures = 0;
     // Chosen again in the meantime: send that too.
-    if (this.pending.get(statementId) === value) this.pending.delete(statementId);
+    if (this.pending.get(statementId) === value) {
+      this.pending.delete(statementId);
+      this.confirmedThrough.set(statementId, lastRead);
+    }
     this.publish({ retrying: false });
     // A reply after leaving must not send old choices over a later visit's edits.
     if (this.paused) return;
